@@ -365,6 +365,12 @@
 .fin .pdf-lido { color: var(--ok); font-weight: 600; }
 .aviso-fatura { margin: 14px 0 0; padding: 10px 12px; background: var(--c-fff6d6); color: var(--c-8a5608); font-size: 0.9rem; }
 .lanc-fatura-pdf { margin-top: 14px; }
+.senha-pdf { margin: 6px 0 0; padding: 12px 14px; border: 1px solid var(--gray-300); background: var(--surface); }
+.senha-pdf > p:first-child { margin: 0 0 10px; font-weight: 600; }
+.senha-pdf-linha { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.senha-pdf-linha label { display: grid; gap: 4px; flex: 1 1 200px; font-size: 0.9rem; }
+.senha-pdf-linha input { padding: 8px 10px; font: inherit; color: var(--ink); border: 1px solid var(--gray-300); background: var(--surface); }
+.senha-pdf .dica { margin: 10px 0 0; }
 .lanc-fatura-pdf summary { cursor: pointer; font-weight: 600; }
 .lanc-fatura-pdf .scroll { max-height: 320px; overflow: auto; margin-top: 8px; background: var(--white); border: 1px solid var(--gray-200); }
 .lanc-fatura-pdf table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
