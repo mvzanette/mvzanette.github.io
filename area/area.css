@@ -1132,6 +1132,10 @@ a.modulo:hover {
   font-size: 2.1rem;
 }
 
+/* Título da página com a cor de destaque do site (amarelo escuro no modo claro, amarelo no escuro) */
+.titulo-destaque { color: var(--c-8a6400); }
+:root[data-tema="escuro"] .titulo-destaque { color: var(--yellow); }
+
 .num {
   text-align: right !important;
   white-space: nowrap;
@@ -2471,7 +2475,7 @@ tr.marcada td { background: var(--c-fffbea); }
 :root[data-tema="escuro"] .pilula[aria-current="page"], :root[data-tema="escuro"] .pilula[aria-pressed="true"] { color: #fff; border-color: #3b4148; }
 /* Modo escuro: o que é faixa preta nos dois modos (alertas, cabeçalho das tabelas, avisos, contadores, barra de lote,
    decisão próxima e rodapé dos investimentos) continua com as cores do modo claro dentro dele */
-:root[data-tema="escuro"] :is(.faixa-alertas, .tabela th, .toast, .vinculo-empresa, .venc-n, .barra-lote, .fin .chip.conta, .cj.oi .oi-decisao, .cj.oi .oi-rodape, .btn-dark) {
+:root[data-tema="escuro"] :is(.kpi-destaque, .faixa-alertas, .tabela th, .toast, .vinculo-empresa, .venc-n, .barra-lote, .fin .chip.conta, .cj.oi .oi-decisao, .cj.oi .oi-rodape, .btn-dark) {
   --white: #ffffff; --gray-100: #f3f4f5; --gray-200: #e3e6e9; --gray-300: #c9ced3; --gray-500: #6b737b;
   --graphite-900: #16181b; --graphite-800: #1f2328; --graphite-700: #2b3036; --graphite-600: #3b4148; --text: #1e2125; --muted: #59616a;
 }
