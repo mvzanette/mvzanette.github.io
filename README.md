@@ -228,7 +228,7 @@ Separado do Controle financeiro da engenharia: é o **painel do projeto Financei
 
   As entradas do extrato não entram. As saídas marcadas viram gastos lançados pelo site, que podem ser classificados ou apagados depois. O extrato em PDF ainda não é lido.
 - **PDFs das faturas e relatórios:** na aba Cartão e faturas, **Enviar PDF** guarda o arquivo em armazenamento privado, numa pasta de cada pessoa (só PDF, até 20 MB; o site confere se o arquivo é mesmo um PDF antes de enviar). A lista tem **Processar**, **Abrir** (link temporário, válido por 10 minutos) e **Apagar**.
-- **Faturas do Nubank em PDF:** o site lê a fatura no próprio navegador e atualiza o cartão. Ao enviar o PDF, a leitura já abre; depois, o botão **Processar** lê de novo. Antes de gravar, uma prévia mostra:
+- **Faturas do Nubank e do Itaú em PDF:** botão **Importar fatura do cartão** (menu **+ Mais** e topo da aba Cartão e faturas). Se o PDF tiver senha, a janela pede a senha; ela só abre o arquivo no navegador e não é enviada nem guardada (o PDF fica guardado como veio, com senha). O site lê a fatura no próprio navegador e atualiza o cartão. Ao enviar o PDF, a leitura já abre; depois, o botão **Processar** lê de novo. Antes de gravar, uma prévia mostra:
   - o mês, o vencimento, o período das compras e o total;
   - se a soma dos lançamentos confere com o total;
   - as parcelas a vencer, os pontos de atenção e a lista dos lançamentos com a categoria sugerida.
