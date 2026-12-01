@@ -57,8 +57,12 @@ export async function lerTextoPdf(pdfjs, dados, { senha = null } = {}) {
         .filter((i) => i.str && i.str.trim())
         .map((i) => ({ x: i.transform[4], y: i.transform[5], w: i.width, h: Math.abs(i.transform[3]) || 8, s: i.str }));
       linhas.push(...montarLinhas(itens), `--- fim da página ${n} ---`);
-      // Um texto que começa na metade esquerda e passa do meio (um título largo) fica na esquerda
-      colunas.push(...montarLinhas(itens.filter((i) => i.x < meio)), ...montarLinhas(itens.filter((i) => i.x >= meio)), `--- fim da página ${n} ---`);
+      // Onde começa a coluna da direita: as datas ("24/11") mais à esquerda da metade direita da página. Na fatura
+      // do Itaú, os valores da coluna da esquerda passam um pouco do meio, então o meio exato cortaria a linha.
+      const datas = itens.filter((i) => i.x > meio - largura * 0.1 && /^\s*\d{2}\/\d{2}\b/.test(i.s)).map((i) => i.x);
+      const corte = datas.length >= 2 ? Math.min(...datas) - 2 : meio;
+      // Um texto que começa na coluna da esquerda e passa do corte (um título largo) fica na esquerda
+      colunas.push(...montarLinhas(itens.filter((i) => i.x < corte)), ...montarLinhas(itens.filter((i) => i.x >= corte)), `--- fim da página ${n} ---`);
     }
   } finally {
     await doc.destroy();

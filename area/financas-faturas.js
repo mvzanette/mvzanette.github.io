@@ -88,12 +88,30 @@ const REGRAS = [
   [/DOACAO|VAKINHA|IGREJA|DIZIMO/, "Presentes e doações", "Doações"],
 ];
 
-export function categorizar(nome, historico) {
+// Categoria que o banco põe na fatura (o Itaú escreve embaixo de cada compra: "restaurante", "supermercado",
+// "saúde"...), usada só quando o nome da loja não diz nada
+const CATEGORIA_BANCO = [
+  [/^RESTAURANTE/, "Alimentação", "Restaurante"],
+  [/^(SUPERMERCADO|SUPERMARKET)/, "Alimentação", "Supermercado"],
+  [/^(SAUDE|HEALTH)/, "Saúde", null],
+  [/^(VESTUARIO|CLOTHING)/, "Vestuário", null],
+  [/^(ELETRONICOS|ELETRONICS|ELECTRONICS)/, "Eletrônicos", null],
+  [/^(HOTEL|HOSPEDAGEM|TURISMO|VIAGEM|TRAVEL|AIRLINE)/, "Viagem", null],
+  [/^(LAZER|ENTRETENIMENTO)/, "Lazer", null],
+  [/^(SERVICOS|SERVICES)/, "Serviços", null],
+  [/^(CASA|HOME)/, "Casa", null],
+  [/^(EDUCACAO|EDUCATION)/, "Educação", null],
+  [/^(POSTO|COMBUSTIVEL|AUTOMOTIVO|VEICULOS)/, "Transporte", null],
+];
+
+export function categorizar(nome, historico, categoriaBanco = "") {
   const chave = chaveNome(nome);
   const visto = historico && historico.get(chave);
   if (visto) return { cat: visto.cat, sub: visto.sub || null };
   const regra = REGRAS.find(([re]) => re.test(chave));
-  return regra ? { cat: regra[1], sub: regra[2] } : { cat: "Outros", sub: null };
+  if (regra) return { cat: regra[1], sub: regra[2] };
+  const doBanco = categoriaBanco && CATEGORIA_BANCO.find(([re]) => re.test(chaveNome(categoriaBanco)));
+  return doBanco ? { cat: doBanco[1], sub: doBanco[2] } : { cat: "Outros", sub: null };
 }
 
 // Categoria que cada estabelecimento já recebeu no painel da pessoa (com a classificação feita no site por cima).
@@ -234,17 +252,24 @@ const LANC_ITAU = /^(\d{2})\/(\d{2})\s+(.+?)\s+(-?\s?\d{1,3}(?:\.\d{3})*,\d{2})(
 function lerItau(linhas, colunas) {
   const todas = [...linhas, ...colunas];
   const achar = (re) => todas.find((l) => re.test(l)) || "";
-  // Valor que vem depois do rótulo (na mesma linha) ou, se não houver, na linha de baixo
+  // Valor que vem depois do rótulo na mesma linha; se nenhuma linha tiver, o da linha de baixo, na mesma coluna
+  // ("O total da sua fatura é:  Com vencimento em:  Limite total de crédito:" e embaixo os três valores)
   const valorDe = (re) => {
     for (const fonte of [linhas, colunas]) {
-      for (let i = 0; i < fonte.length; i++) {
-        const m = fonte[i].match(re);
-        if (!m) continue;
-        const depois = fonte[i].slice(m.index + m[0].length);
-        const v = numItau(depois);
+      for (const l of fonte) {
+        const m = l.match(re);
+        const v = m ? numItau(l.slice(m.index + m[0].length)) : null;
         if (v != null) return v;
-        const abaixo = numItau(fonte[i + 1]);
-        if (abaixo != null && !/[a-z]{4}/i.test(String(fonte[i + 1]).replace(/R\$/g, ""))) return abaixo;
+      }
+    }
+    for (const fonte of [linhas, colunas]) {
+      for (let i = 0; i < fonte.length - 1; i++) {
+        if (!re.test(fonte[i])) continue;
+        const partes = fonte[i].trim().split(/\s{2,}/);
+        const k = partes.findIndex((p) => re.test(p));
+        const embaixo = fonte[i + 1].trim().split(/\s{2,}/);
+        const v = numItau(embaixo.length === partes.length ? embaixo[k] : embaixo.length === 1 ? embaixo[0] : null);
+        if (v != null) return v;
       }
     }
     return null;
@@ -271,6 +296,7 @@ function lerItau(linhas, colunas) {
   const minimo = valorDe(/Pagamento m[ií]nimo/i);
   const limite = valorDe(/Limite (total )?de cr[ée]dito( total)?|Limite total/i);
   const disponivel = valorDe(/Limite (de cr[ée]dito )?dispon[ií]vel|Dispon[ií]vel para compras/i);
+  const utilizado = valorDe(/Limite (total )?utilizado/i);
   const fechamentoProx = dataDe(/Pr[oó]x(imo|\.)? fechamento|Fechamento da pr[oó]xima/i);
 
   const [va, vm, vd] = vencimento.split("-").map(Number);
@@ -314,11 +340,11 @@ function lerItau(linhas, colunas) {
       parcela = { k: Number(pc[1]), n: Number(pc[2]) };
       nome = nome.slice(0, pc.index).trim();
     }
-    // A linha de baixo pode ser a categoria do banco e a cidade: "saúde .JUIZ DE FORA"
+    // A linha de baixo é a categoria do banco e a cidade: "restaurante JUIZ DE FORA" (ou "saúde .JUIZ DE FORA")
     const abaixo = String(colunas[i + 1] || "").trim();
-    const cid = !LANC_ITAU.test(abaixo) && abaixo.match(/^[^\d]{2,30}?\s*\.\s*([A-Za-zÀ-ú' ]{2,30})$/);
+    const cid = !/^\d{2}\/\d{2}\s/.test(abaixo) && !NUM_ITAU.test(abaixo) && abaixo.match(/^([A-Za-zÀ-ú]{3,20})\s*\.?\s+([A-Za-zÀ-ú'. ]{2,30})$/);
     const tipo = /\bIOF\b|JUROS|MULTA|ENCARGO|ANUIDADE|TARIFA/i.test(nome) ? "Encargo" : secao === "internacional" ? "Internacional" : "Nacional";
-    itens.push({ data: dataComAno(m[1], m[2], parcela), nome, valor, parcela, tipo, encargos: 0, iof: null, juros: null, cidade: cid ? cid[1].trim() : "" });
+    itens.push({ data: dataComAno(m[1], m[2], parcela), nome, valor, parcela, tipo, encargos: 0, iof: null, juros: null, cidade: cid ? cid[2].trim() : "", categoria_banco: cid ? cid[1] : "" });
   }
   if (!itens.length) throw new Error("Não encontrei os lançamentos nesta fatura do Itaú.");
 
@@ -337,7 +363,7 @@ function lerItau(linhas, colunas) {
     pago: pagoLido == null ? null : Math.abs(pagoLido),
     minimo,
     limite,
-    limite_usado: limite != null && disponivel != null ? centavos(limite - disponivel) : null,
+    limite_usado: utilizado != null ? utilizado : limite != null && disponivel != null ? centavos(limite - disponivel) : null,
     proxima: { fechamento: fechamentoProx, saldo: valorDe(/Total para pr[oó]ximas faturas/i) },
     saldo_total: null,
     itens,
@@ -347,6 +373,9 @@ function lerItau(linhas, colunas) {
 // Lê as linhas do PDF. Erro com mensagem para a tela quando não é uma fatura que o site conhece.
 // colunas: a leitura do PDF coluna por coluna (lerTextoPdf), usada nas faturas em duas colunas
 export function lerFaturaPdf(linhas, colunas = null) {
+  if (!linhas.some((l) => /[A-Za-z]{3}/.test(l) && !/^--- fim da página/.test(l))) {
+    throw new Error("Este PDF não tem texto, só a imagem das páginas (acontece quando a fatura é impressa ou salva com \"Imprimir como PDF\"). Envie o PDF original que o banco manda ou que o app baixa; se ele tiver senha, o site pede.");
+  }
   const banco = bancoDaFatura(linhas);
   if (banco === "Nubank") return lerNubank(linhas);
   if (banco === "Itaú") return lerItau(linhas, colunas || linhas);
@@ -363,7 +392,7 @@ export function montarFatura(leitura, { historico = new Map(), arquivo = "" } = 
   // faturas, e assim a classificação feita no site acompanha a compra até a última parcela
   const [ca, cm] = (leitura.periodo && leitura.periodo.inicio ? leitura.periodo.inicio : leitura.vencimento).split("-").map(Number);
   const lancamentos = leitura.itens.map((it) => {
-    const c = categorizar(it.nome, historico);
+    const c = categorizar(it.nome, historico, it.categoria_banco);
     const l = {
       mes, data: it.data, nome: it.nome, cidade: it.cidade || "", cat: c.cat, tipo: it.tipo,
       parcela: it.parcela ? `${dois(it.parcela.k)}/${dois(it.parcela.n)}` : "", valor: it.valor,
