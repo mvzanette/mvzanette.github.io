@@ -22,7 +22,7 @@ import { aplicarFatura, herdarClassificacao, historicoDeCategorias, lerFaturaPdf
 import { decodificarExtrato, lerExtrato, MOTIVOS, saidasDoExtrato } from "./financas-extrato.js";
 import { leituraDosBancos, prepararBancos } from "./financas-bancos.js";
 import { aplicarPrevia, bancoDoCartao, faturaProvavel, lerFaturaParcial, montarPrevia, ordemFatura, rotuloFatura } from "./financas-previa.js";
-import { extrairLinhas } from "./pdf-texto.js";
+import { lerTextoPdf } from "./pdf-texto.js";
 import { $, esc, avisar, opcoes, numeroDigitado, prepararDialogos, conferirPdf } from "./ui.js";
 import { mostrarTarefas, tarefaAPagar, tarefaCaixinhas, tarefaClassificar } from "./tarefas.js";
 
@@ -1694,6 +1694,7 @@ async function enviarPdf(arquivo) {
   const botao = $("#btn-enviar-pdf");
   botao.disabled = true;
   mensagemPdf(`Enviando ${arquivo.name}…`);
+  avisar(`Enviando ${arquivo.name}…`);
   let caminho = null;
   try {
     caminho = await armazem.financas.enviarPdf(dono.id, arquivo);
@@ -1701,6 +1702,7 @@ async function enviarPdf(arquivo) {
     await listarPdfs();
   } catch (err) {
     mensagemPdf("Não foi possível enviar: " + err.message, "bad");
+    avisar("Não foi possível enviar: " + err.message);
   } finally {
     botao.disabled = false;
   }
@@ -1763,33 +1765,73 @@ const novosComChave = (lancamentos, quem, mes) => chavesFatura(lancamentos, quem
 const textoHeranca = (h) => (h.length ? `${plural(h.length, "lançamento herda", "lançamentos herdam")} a classificação feita nas faturas anteriores${h.some((x) => x.complemento) ? ` (${plural(h.filter((x) => x.complemento).length, "com complemento", "com complemento")})` : ""}.` : "");
 
 // Lê o PDF (o arquivo recém-enviado ou o guardado no banco) e mostra a prévia. Logo depois do envio, só abre a
-// janela se o PDF for uma fatura que o site sabe ler.
+// janela se o PDF for uma fatura que o site sabe ler ou se ele tiver senha (para pedir a senha).
+// A senha do PDF protegido fica só na memória durante a leitura: não vai para o banco, nem para o navegador.
 let leituraAtual = 0;
+let pdfComSenha = null; // { caminho, nome, bytes, vez } enquanto a janela espera a senha
+function pedirSenha(texto) {
+  $("#senha-pdf-texto").textContent = texto;
+  $("#form-senha-pdf").hidden = false;
+  $("#senha-pdf").value = "";
+  setTimeout(() => $("#senha-pdf").focus(), 50);
+}
+function esconderSenha() {
+  $("#form-senha-pdf").hidden = true;
+  $("#senha-pdf").value = "";
+  pdfComSenha = null;
+}
+
 async function processarPdf({ caminho, nome, arquivo = null, automatico = false }) {
   const vez = ++leituraAtual;
   faturaPdf = null;
+  esconderSenha();
   $("#previa-fatura-pdf").hidden = true;
   $("#btn-confirmar-fatura-pdf").disabled = true;
   erroFatura("");
   $("#fatura-pdf-status").textContent = `Lendo ${nome}…`;
   if (!automatico) $("#dlg-fatura-pdf").showModal();
-  let leitura;
+  let bytes;
   try {
     const conteudo = arquivo || (await armazem.financas.baixarPdf(caminho));
-    leitura = lerFaturaPdf(await extrairLinhas(await carregarPdfjs(), new Uint8Array(await conteudo.arrayBuffer())));
+    bytes = new Uint8Array(await conteudo.arrayBuffer());
   } catch (err) {
     if (vez !== leituraAtual) return;
-    const msg = err.name === "PasswordException" ? "Este PDF tem senha. Abra no computador, salve uma cópia sem senha e envie de novo."
-      : err.name === "InvalidPDFException" ? "Não foi possível abrir este PDF: o arquivo parece estar danificado." : err.message;
-    if (automatico) {
-      if (/deste banco|senha/.test(msg)) mensagemPdf(`${nome} guardado. ${msg}`, "warn");
+    if (automatico) return;
+    $("#fatura-pdf-status").textContent = "";
+    erroFatura(err.message);
+    return;
+  }
+  await lerFaturaDoPdf({ caminho, nome, bytes, vez, automatico });
+}
+
+async function lerFaturaDoPdf({ caminho, nome, bytes, vez, automatico = false, senha = null }) {
+  let leitura;
+  try {
+    const texto = await lerTextoPdf(await carregarPdfjs(), bytes, { senha });
+    leitura = lerFaturaPdf(texto.linhas, texto.colunas);
+  } catch (err) {
+    if (vez !== leituraAtual) return;
+    if (err.name === "PasswordException") {
+      // Pede a senha na própria janela (também logo depois do envio)
+      $("#fatura-pdf-status").textContent = `${nome} guardado.`;
+      erroFatura("");
+      pedirSenha(err.code === 2 || senha ? "Senha incorreta. Confira e digite de novo." : "Este PDF tem senha. Digite a senha para o site ler a fatura.");
+      pdfComSenha = { caminho, nome, bytes, vez };
+      if (!$("#dlg-fatura-pdf").open) $("#dlg-fatura-pdf").showModal();
+      return;
+    }
+    const msg = err.name === "InvalidPDFException" ? "Não foi possível abrir este PDF: o arquivo parece estar danificado." : err.message;
+    if (automatico && !senha) {
+      if (/deste banco/.test(msg)) mensagemPdf(`${nome} guardado. ${msg}`, "warn");
       return;
     }
     $("#fatura-pdf-status").textContent = "";
     erroFatura(msg);
+    if (!$("#dlg-fatura-pdf").open) $("#dlg-fatura-pdf").showModal();
     return;
   }
   if (vez !== leituraAtual) return; // outra leitura começou enquanto esta corria
+  esconderSenha();
   faturaPdf = { caminho, nome, leitura };
   const cartoes = cartoesDoPainel();
   const titular = semAcento(leitura.titular);
@@ -1798,7 +1840,7 @@ async function processarPdf({ caminho, nome, arquivo = null, automatico = false 
   $("#campo-fatura-de").hidden = cartoes.length < 2;
   $("#fatura-pdf-status").textContent = `Lido de ${nome}.`;
   mostrarFaturaPdf();
-  if (automatico) $("#dlg-fatura-pdf").showModal();
+  if (!$("#dlg-fatura-pdf").open) $("#dlg-fatura-pdf").showModal();
 }
 
 function mostrarFaturaPdf() {
@@ -1928,6 +1970,18 @@ function prepararFaturaPdf() {
     if (faturaPdf) mostrarFaturaPdf();
   });
   $("#btn-confirmar-fatura-pdf").addEventListener("click", confirmarFaturaPdf);
+  $("#form-senha-pdf").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const senha = $("#senha-pdf").value;
+    if (!pdfComSenha || !senha) return;
+    const pendente = pdfComSenha;
+    $("#senha-pdf").value = ""; // a senha não fica nem no campo
+    $("#form-senha-pdf").hidden = true;
+    $("#fatura-pdf-status").textContent = `Abrindo ${pendente.nome}…`;
+    await lerFaturaDoPdf({ ...pendente, senha });
+  });
+  // Ao fechar a janela, o PDF e a senha saem da memória
+  $("#dlg-fatura-pdf").addEventListener("close", esconderSenha);
 }
 
 // ---------------------------------------------------------------- fatura parcial (CSV ou OFX do app)
@@ -2076,6 +2130,9 @@ function prepararParcial() {
 
 function prepararPdfs() {
   $("#btn-enviar-pdf").addEventListener("click", () => $("#arquivo-pdf").click());
+  // Importar fatura do cartão: no menu + Mais (de qualquer aba) e no topo da aba Cartão e faturas
+  $("#btn-fatura-topo").addEventListener("click", () => $("#arquivo-pdf").click());
+  $("#btn-fatura-cartao").addEventListener("click", () => $("#arquivo-pdf").click());
   $("#arquivo-pdf").addEventListener("change", (e) => {
     const arquivo = e.target.files[0];
     e.target.value = "";
@@ -2494,6 +2551,7 @@ async function iniciar() {
   $("#btn-lancar-topo").hidden = false;
   $("#btn-entrada-topo").hidden = false;
   $("#btn-extrato").hidden = false;
+  $("#btn-fatura-topo").hidden = false;
   $("#fin-app").hidden = false;
   // A outra pessoa do casal: a previsão de aporte dela (Cadastros do painel dela) e os investimentos conjuntos que ela
   // cadastrou, para a carteira conjunta e o aporte previsto terem uma fonte só nos dois painéis

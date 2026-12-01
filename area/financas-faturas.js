@@ -5,6 +5,7 @@
 //
 // Formatos reconhecidos:
 //   - Fatura do cartão Nubank
+//   - Fatura do cartão Itaú (Itaucard, Personnalité, Uniclass), que vem em duas colunas
 // Os outros bancos ainda não têm leitor: cada um precisa de um PDF de exemplo.
 //
 // Nenhum dado pessoal aqui: as regras de categoria são genéricas e o histórico de cada pessoa vem do painel dela.
@@ -119,6 +120,7 @@ export function historicoDeCategorias(fontes, ajustes = new Map(), cats = null) 
 export function bancoDaFatura(linhas) {
   const texto = linhas.join("\n");
   if (/Nu Pagamentos|nubank/i.test(texto)) return "Nubank";
+  if (/Ita[uú] ?Unibanco|Itaucard|Ita[uú] Personnalit|Uniclass|itau\.com\.br|\bITA[UÚ]\b|\bIta[uú]\b/.test(texto)) return "Itaú";
   if (/fatura/i.test(texto) && /vencimento/i.test(texto) && /cart[ãa]o/i.test(texto)) return "outro";
   return null;
 }
@@ -210,12 +212,146 @@ function lerNubank(linhas) {
   };
 }
 
+// ---------------------------------------------------------------- Itaú
+// A fatura do Itaú traz as compras em duas colunas, cada uma como "30/09 BIROSCA BARJUIZ DE FORA 35,40" (a parcela
+// vem colada no fim do nome: "SANOS CLINICA 04/10 1.202,00") e, logo abaixo, uma linha pequena com a categoria do
+// banco e a cidade ("saúde .JUIZ DE FORA"). Os valores vêm sem "R$". As seções que contam: "Lançamentos: compras e
+// saques", "Lançamentos: produtos e serviços" e "Lançamentos internacionais" (com o repasse de IOF). A seção
+// "Compras parceladas - próximas faturas" fica de fora (são as parcelas que ainda vão cair).
+const NUM_ITAU = /-?\s?\d{1,3}(?:\.\d{3})*,\d{2}/;
+const numItau = (t) => {
+  const m = String(t || "").match(NUM_ITAU);
+  return m ? Number(m[0].replace(/\s/g, "").replace(/\./g, "").replace(",", ".")) : null;
+};
+const numerosItau = (t) => [...String(t || "").matchAll(/-?\s?\d{1,3}(?:\.\d{3})*,\d{2}/g)].map((m) => Number(m[0].replace(/\s/g, "").replace(/\./g, "").replace(",", ".")));
+const dataBRItau = (t) => {
+  const m = String(t || "").match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+};
+// "30/09 NOME 35,40", "SANOS CLINICA 04/10 1.202,00" ou, na internacional, "30/09 OPENAI 20,00 108,00" (US$ e R$)
+const LANC_ITAU = /^(\d{2})\/(\d{2})\s+(.+?)\s+(-?\s?\d{1,3}(?:\.\d{3})*,\d{2})(?:\s+(-?\s?\d{1,3}(?:\.\d{3})*,\d{2}))?$/;
+
+function lerItau(linhas, colunas) {
+  const todas = [...linhas, ...colunas];
+  const achar = (re) => todas.find((l) => re.test(l)) || "";
+  // Valor que vem depois do rótulo (na mesma linha) ou, se não houver, na linha de baixo
+  const valorDe = (re) => {
+    for (const fonte of [linhas, colunas]) {
+      for (let i = 0; i < fonte.length; i++) {
+        const m = fonte[i].match(re);
+        if (!m) continue;
+        const depois = fonte[i].slice(m.index + m[0].length);
+        const v = numItau(depois);
+        if (v != null) return v;
+        const abaixo = numItau(fonte[i + 1]);
+        if (abaixo != null && !/[a-z]{4}/i.test(String(fonte[i + 1]).replace(/R\$/g, ""))) return abaixo;
+      }
+    }
+    return null;
+  };
+  const dataDe = (re) => {
+    for (const fonte of [linhas, colunas]) {
+      for (let i = 0; i < fonte.length; i++) {
+        const m = fonte[i].match(re);
+        if (!m) continue;
+        const d = dataBRItau(fonte[i].slice(m.index)) || dataBRItau(fonte[i + 1]);
+        if (d) return d;
+      }
+    }
+    return null;
+  };
+
+  const vencimento = dataDe(/Vencimento/i);
+  if (!vencimento) throw new Error("Não encontrei a data de vencimento nesta fatura.");
+  const total = valorDe(/Total desta fatura|Total da fatura atual|Valor total desta fatura/i);
+  if (total == null) throw new Error("Não encontrei o total desta fatura.");
+  const emissao = dataDe(/Emiss[ãa]o/i);
+  const anterior = valorDe(/(Total da )?fatura anterior/i);
+  const pagoLido = valorDe(/Pagamentos? efetuados?|Pagamento recebido/i);
+  const minimo = valorDe(/Pagamento m[ií]nimo/i);
+  const limite = valorDe(/Limite (total )?de cr[ée]dito( total)?|Limite total/i);
+  const disponivel = valorDe(/Limite (de cr[ée]dito )?dispon[ií]vel|Dispon[ií]vel para compras/i);
+  const fechamentoProx = dataDe(/Pr[oó]x(imo|\.)? fechamento|Fechamento da pr[oó]xima/i);
+
+  const [va, vm, vd] = vencimento.split("-").map(Number);
+  // Fim do ciclo: a emissão (ou uns 8 dias antes do vencimento, como o Itaú costuma fechar)
+  const fimCiclo = emissao || new Date(Date.UTC(va, vm - 1, vd - 8)).toISOString().slice(0, 10);
+  const [fa, fm] = fimCiclo.split("-").map(Number);
+  // As compras trazem só dia e mês: o ano é o do fim do ciclo, menos um quando a data cairia depois dele. Na compra
+  // parcelada, a data é a da compra original: a parcela k está k-1 meses depois dela.
+  const dataComAno = (dia, mes, parcela) => {
+    let ano = fa;
+    if (`${ano}-${mes}-${dia}` > fimCiclo) ano--;
+    if (parcela) while ((fa * 12 + fm) - (ano * 12 + Number(mes)) < parcela.k - 2) ano--;
+    return `${ano}-${mes}-${dia}`;
+  };
+
+  const itens = [];
+  let secao = null; // "compras", "servicos", "internacional", "proximas" ou null
+  for (let i = 0; i < colunas.length; i++) {
+    const l = colunas[i].trim();
+    if (/compras parceladas\s*-?\s*pr[oó]ximas faturas|pr[oó]ximas faturas/i.test(l)) { secao = "proximas"; continue; }
+    if (/Lan[çc]amentos\s*:?\s*compras e saques/i.test(l)) { secao = "compras"; continue; }
+    if (/Lan[çc]amentos\s*:?\s*produtos e servi[çc]os/i.test(l)) { secao = "servicos"; continue; }
+    if (/Lan[çc]amentos internacionais/i.test(l)) { secao = "internacional"; continue; }
+    if (/^(Encargos cobrados|Limites de cr[ée]dito|Resumo da fatura|Fique atento|Simula[çc][ãa]o|Novo teto de juros)/i.test(l)) { secao = null; continue; }
+    if (!secao || secao === "proximas") continue;
+    if (secao === "internacional" && /Repasse de IOF/i.test(l)) {
+      const v = numerosItau(l).at(-1);
+      if (v) itens.push({ data: fimCiclo, nome: "Repasse de IOF (compras internacionais)", valor: v, parcela: null, tipo: "Encargo", encargos: 0, iof: v, juros: null, cidade: "" });
+      continue;
+    }
+    const m = l.match(LANC_ITAU);
+    if (!m) continue;
+    let nome = m[3].trim();
+    // Na internacional vêm dois valores (US$ e R$): vale o de reais, o último
+    const valor = numItau(m[5] != null ? m[5] : m[4]);
+    if (valor == null || !Number(m[2]) || Number(m[2]) > 12) continue;
+    if (/^PAGAMENTO|PAGTO\s+(EFETUADO|DEBITO)|PAGAMENTO EFETUADO/i.test(nome) && valor < 0) continue; // pagamento da fatura anterior
+    let parcela = null;
+    const pc = nome.match(/\s+(\d{2})\/(\d{2})$/);
+    if (pc && Number(pc[1]) >= 1 && Number(pc[1]) <= Number(pc[2]) && Number(pc[2]) > 1) {
+      parcela = { k: Number(pc[1]), n: Number(pc[2]) };
+      nome = nome.slice(0, pc.index).trim();
+    }
+    // A linha de baixo pode ser a categoria do banco e a cidade: "saúde .JUIZ DE FORA"
+    const abaixo = String(colunas[i + 1] || "").trim();
+    const cid = !LANC_ITAU.test(abaixo) && abaixo.match(/^[^\d]{2,30}?\s*\.\s*([A-Za-zÀ-ú' ]{2,30})$/);
+    const tipo = /\bIOF\b|JUROS|MULTA|ENCARGO|ANUIDADE|TARIFA/i.test(nome) ? "Encargo" : secao === "internacional" ? "Internacional" : "Nacional";
+    itens.push({ data: dataComAno(m[1], m[2], parcela), nome, valor, parcela, tipo, encargos: 0, iof: null, juros: null, cidade: cid ? cid[1].trim() : "" });
+  }
+  if (!itens.length) throw new Error("Não encontrei os lançamentos nesta fatura do Itaú.");
+
+  // Período das compras: do fechamento anterior (um mês antes) ao fechamento desta fatura
+  const [ia, im] = [fm === 1 ? fa - 1 : fa, fm === 1 ? 12 : fm - 1];
+  const inicio = `${ia}-${dois(im)}-${String(Math.min(Number(fimCiclo.slice(8, 10)), 28)).padStart(2, "0")}`;
+  const titular = (achar(/^(Titular|Nome do titular|Cliente)\b/i).replace(/^(Titular|Nome do titular|Cliente)\s*:?\s*/i, "").match(/^([A-Za-zÀ-ú]+)/) || [])[1] || "";
+
+  return {
+    banco: "Itaú",
+    titular: titular.charAt(0).toUpperCase() + titular.slice(1).toLowerCase(),
+    vencimento,
+    periodo: { inicio, fim: fimCiclo },
+    total,
+    anterior,
+    pago: pagoLido == null ? null : Math.abs(pagoLido),
+    minimo,
+    limite,
+    limite_usado: limite != null && disponivel != null ? centavos(limite - disponivel) : null,
+    proxima: { fechamento: fechamentoProx, saldo: valorDe(/Total para pr[oó]ximas faturas/i) },
+    saldo_total: null,
+    itens,
+  };
+}
+
 // Lê as linhas do PDF. Erro com mensagem para a tela quando não é uma fatura que o site conhece.
-export function lerFaturaPdf(linhas) {
+// colunas: a leitura do PDF coluna por coluna (lerTextoPdf), usada nas faturas em duas colunas
+export function lerFaturaPdf(linhas, colunas = null) {
   const banco = bancoDaFatura(linhas);
   if (banco === "Nubank") return lerNubank(linhas);
-  if (banco === "outro") throw new Error("Ainda não sei ler as faturas deste banco em PDF. Por enquanto, o site lê as faturas do Nubank.");
-  throw new Error("Este PDF não parece uma fatura de cartão que o site saiba ler. Por enquanto, o site lê as faturas do Nubank.");
+  if (banco === "Itaú") return lerItau(linhas, colunas || linhas);
+  if (banco === "outro") throw new Error("Ainda não sei ler as faturas deste banco em PDF. Por enquanto, o site lê as faturas do Nubank e do Itaú.");
+  throw new Error("Este PDF não parece uma fatura de cartão que o site saiba ler. Por enquanto, o site lê as faturas do Nubank e do Itaú.");
 }
 
 // ---------------------------------------------------------------- montagem no formato do painel
@@ -229,7 +365,7 @@ export function montarFatura(leitura, { historico = new Map(), arquivo = "" } = 
   const lancamentos = leitura.itens.map((it) => {
     const c = categorizar(it.nome, historico);
     const l = {
-      mes, data: it.data, nome: it.nome, cidade: "", cat: c.cat, tipo: it.tipo,
+      mes, data: it.data, nome: it.nome, cidade: it.cidade || "", cat: c.cat, tipo: it.tipo,
       parcela: it.parcela ? `${dois(it.parcela.k)}/${dois(it.parcela.n)}` : "", valor: it.valor,
     };
     if (c.sub) l.sub = c.sub;
