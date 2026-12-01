@@ -88,12 +88,30 @@ const REGRAS = [
   [/DOACAO|VAKINHA|IGREJA|DIZIMO/, "Presentes e doações", "Doações"],
 ];
 
-export function categorizar(nome, historico) {
+// Categoria que o banco põe na fatura (o Itaú escreve embaixo de cada compra: "restaurante", "supermercado",
+// "saúde"...), usada só quando o nome da loja não diz nada
+const CATEGORIA_BANCO = [
+  [/^RESTAURANTE/, "Alimentação", "Restaurante"],
+  [/^(SUPERMERCADO|SUPERMARKET)/, "Alimentação", "Supermercado"],
+  [/^(SAUDE|HEALTH)/, "Saúde", null],
+  [/^(VESTUARIO|CLOTHING)/, "Vestuário", null],
+  [/^(ELETRONICOS|ELETRONICS|ELECTRONICS)/, "Eletrônicos", null],
+  [/^(HOTEL|HOSPEDAGEM|TURISMO|VIAGEM|TRAVEL|AIRLINE)/, "Viagem", null],
+  [/^(LAZER|ENTRETENIMENTO)/, "Lazer", null],
+  [/^(SERVICOS|SERVICES)/, "Serviços", null],
+  [/^(CASA|HOME)/, "Casa", null],
+  [/^(EDUCACAO|EDUCATION)/, "Educação", null],
+  [/^(POSTO|COMBUSTIVEL|AUTOMOTIVO|VEICULOS)/, "Transporte", null],
+];
+
+export function categorizar(nome, historico, categoriaBanco = "") {
   const chave = chaveNome(nome);
   const visto = historico && historico.get(chave);
   if (visto) return { cat: visto.cat, sub: visto.sub || null };
   const regra = REGRAS.find(([re]) => re.test(chave));
-  return regra ? { cat: regra[1], sub: regra[2] } : { cat: "Outros", sub: null };
+  if (regra) return { cat: regra[1], sub: regra[2] };
+  const doBanco = categoriaBanco && CATEGORIA_BANCO.find(([re]) => re.test(chaveNome(categoriaBanco)));
+  return doBanco ? { cat: doBanco[1], sub: doBanco[2] } : { cat: "Outros", sub: null };
 }
 
 // Categoria que cada estabelecimento já recebeu no painel da pessoa (com a classificação feita no site por cima).
@@ -324,9 +342,9 @@ function lerItau(linhas, colunas) {
     }
     // A linha de baixo é a categoria do banco e a cidade: "restaurante JUIZ DE FORA" (ou "saúde .JUIZ DE FORA")
     const abaixo = String(colunas[i + 1] || "").trim();
-    const cid = !/^\d{2}\/\d{2}\s/.test(abaixo) && !NUM_ITAU.test(abaixo) && abaixo.match(/^[A-Za-zÀ-ú]{3,20}\s*\.?\s+([A-Za-zÀ-ú'. ]{2,30})$/);
+    const cid = !/^\d{2}\/\d{2}\s/.test(abaixo) && !NUM_ITAU.test(abaixo) && abaixo.match(/^([A-Za-zÀ-ú]{3,20})\s*\.?\s+([A-Za-zÀ-ú'. ]{2,30})$/);
     const tipo = /\bIOF\b|JUROS|MULTA|ENCARGO|ANUIDADE|TARIFA/i.test(nome) ? "Encargo" : secao === "internacional" ? "Internacional" : "Nacional";
-    itens.push({ data: dataComAno(m[1], m[2], parcela), nome, valor, parcela, tipo, encargos: 0, iof: null, juros: null, cidade: cid ? cid[1].trim() : "" });
+    itens.push({ data: dataComAno(m[1], m[2], parcela), nome, valor, parcela, tipo, encargos: 0, iof: null, juros: null, cidade: cid ? cid[2].trim() : "", categoria_banco: cid ? cid[1] : "" });
   }
   if (!itens.length) throw new Error("Não encontrei os lançamentos nesta fatura do Itaú.");
 
@@ -374,7 +392,7 @@ export function montarFatura(leitura, { historico = new Map(), arquivo = "" } = 
   // faturas, e assim a classificação feita no site acompanha a compra até a última parcela
   const [ca, cm] = (leitura.periodo && leitura.periodo.inicio ? leitura.periodo.inicio : leitura.vencimento).split("-").map(Number);
   const lancamentos = leitura.itens.map((it) => {
-    const c = categorizar(it.nome, historico);
+    const c = categorizar(it.nome, historico, it.categoria_banco);
     const l = {
       mes, data: it.data, nome: it.nome, cidade: it.cidade || "", cat: c.cat, tipo: it.tipo,
       parcela: it.parcela ? `${dois(it.parcela.k)}/${dois(it.parcela.n)}` : "", valor: it.valor,
