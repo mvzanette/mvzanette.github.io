@@ -78,6 +78,7 @@ export const MODULOS = [
     titulo: "Projetos e Arquivos",
     descricao: "Documentos, PDFs, apresentações, fotos e links de cada projeto, organizados em pastas. Ex.: treinamento MAPS Caterpillar.",
     pagina: "projetos.html",
+    paginas: ["auditoria.html"], // a Auditoria de Fragilidade fica dentro de Projetos e Arquivos (mesmo módulo)
     icone: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16h5"/>'),
   },
   // Portal do cliente: o que é dele (as demandas com o e-mail dele, os arquivos e as ARTs que ele acompanha)
