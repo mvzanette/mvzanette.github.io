@@ -418,6 +418,22 @@ Google Docs, na pasta "Caderno do treinamento"), para montar o material de trein
   Os arquivos entram na cópia de segurança diária da AWS como os demais.
 - Banco: tabelas `projetos` e `projetos_arquivos` e o espaço `projetos` (no fim de `supabase/schema.sql`).
 
+### Auditoria de Fragilidade
+
+Página `area/auditoria.html`, aberta pelo botão **Auditoria de Fragilidade** ao lado de "Novo projeto" (mesmo módulo
+`projetos`). Replica o método da planilha PT03: cada fragilidade recebe **Criticidade** (Alta 10, Média 5, Baixa 1),
+**Prazo** (Curto 10, Médio 5, Longo 1) e **Atuação** (Corporativo 2, Operação 1); o **nível da fragilidade** é a soma
+(3 a 22), mostrado com faixa de prioridade (Crítica 18+, Alta 14–17, Média 9–13, Baixa até 8).
+
+- Quantas fragilidades forem necessárias por auditoria, a partir de 45 **temas sugeridos** (as 23 fragilidades do relatório
+  PT03-01 a 23, com texto e classificação originais, e um tema para cada item dos checklists PT01 e PT02) ou em branco.
+- **Checklist da visita** PT01-00 e PT02-00 (avaliado, Ótimo/Bom/Regular, comentários), salvo automaticamente, com
+  "+ Fragilidade" em cada item.
+- **Matriz de melhorias**: matriz de prioridade Criticidade × Prazo, tabela apontamento × sugestão de melhoria × base técnica
+  e matriz de relação apontamento × referência (normas ABNT/ISO/IEC/EN, NRs, manuais do fabricante). As referências ficam
+  em `area/auditoria-modelo.js` e são sugestões do modelo: os relatórios originais não citam normas.
+- Planilha (CSV) e impressão/PDF. Banco: tabelas `auditorias` e `auditorias_fragilidades` (fim de `supabase/schema.sql`).
+
 ## Finanças das empresas
 
 Uma página para cada empresa com que você tem movimento financeiro (onde trabalha, ou que paga as ARTs que você tira), com entrada própria no menu e card no início. Os **nomes das empresas ficam só no banco**: o código do site é público e não cita nenhuma empresa. Cadastre, renomeie ou remova pelo botão **Empresas** da página.

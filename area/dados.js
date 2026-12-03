@@ -84,6 +84,17 @@ TABELAS.projetos_arquivos = {
   colunas: ["id", "projeto_id", "pasta", "nome", "descricao", "origem", "caminho", "url", "tamanho", "tipo"],
   numeros: ["tamanho"],
 };
+// Auditoria de Fragilidade (area/auditoria.html): a auditoria (dados da visita e respostas dos checklists PT01/PT02 em
+// "checklist") e as fragilidades encontradas, classificadas pelo método PT03 (o nível é calculado na tela).
+TABELAS.auditorias = {
+  colunas: ["id", "titulo", "cliente", "local", "operacoes", "avaliador1", "avaliador2", "data", "situacao", "observacao", "checklist"],
+  numeros: [],
+};
+TABELAS.auditorias_fragilidades = {
+  colunas: ["id", "auditoria_id", "numero", "tema_id", "titulo", "grupo", "operacoes", "estado", "fragilidade", "criticidade", "prazo",
+    "atuacao", "sugestao", "referencias", "base_extra", "itens", "situacao", "responsavel", "prazo_data", "observacao"],
+  numeros: ["numero"],
+};
 export const LIMITE_PROJETOS = 50 * 1024 * 1024; // o limite do espaço "projetos" no banco (o do plano gratuito do Supabase)
 
 // Configuração do caixa das empresas: quais empresas, saldo inicial e o saldo informado da conta do caixa
@@ -1507,7 +1518,7 @@ async function armazemSupabase(url, chave) {
       return {
         async listar() {
           const { data, error } = await sb.from(nome).select("*");
-          if (error && (nome.startsWith("veiculos") || nome.startsWith("projetos")) && (error.code === "42P01" || error.code === "PGRST205")) throw new Error(BANCO_DESATUALIZADO);
+          if (error && (nome.startsWith("veiculos") || nome.startsWith("projetos") || nome.startsWith("auditorias")) && (error.code === "42P01" || error.code === "PGRST205")) throw new Error(BANCO_DESATUALIZADO);
           falhou(error);
           return (data || []).map((x) => numeros(nome, x));
         },

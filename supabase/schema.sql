@@ -2216,3 +2216,115 @@ begin
             'link', 'https://docs.google.com/document/d/1q-MNGN43A0zFJ-61hEkWbidsxwvZowYwz3h30Brh2_M/edit?usp=sharing');
   end if;
 end $$;
+
+-- =====================================================================================================================
+-- Auditoria de Fragilidade (area/auditoria.html, dentro de Projetos e Arquivos): o método da planilha PT03.
+-- auditorias: dados da visita e respostas dos checklists PT01/PT02 (checklist, um objeto por item: avaliado, avaliacao,
+-- comentario). auditorias_fragilidades: cada fragilidade com Criticidade, Prazo e Atuação; o nível (soma dos pontos,
+-- de 3 a 22) é calculado na tela e também fica gravado em "nivel" para consultas. Quem tem o módulo "projetos" vê e
+-- altera todas; clientes nunca.
+-- =====================================================================================================================
+create table if not exists public.auditorias (
+  id            uuid primary key default gen_random_uuid(),
+  titulo        text not null check (length(btrim(titulo)) between 1 and 160),
+  cliente       text check (cliente is null or length(cliente) <= 160),
+  local         text check (local is null or length(local) <= 160),
+  operacoes     text check (operacoes is null or length(operacoes) <= 300),
+  avaliador1    text check (avaliador1 is null or length(avaliador1) <= 120),
+  avaliador2    text check (avaliador2 is null or length(avaliador2) <= 120),
+  data          date,
+  situacao      text not null default 'andamento' check (situacao in ('andamento', 'concluida')),
+  observacao    text check (observacao is null or length(observacao) <= 3000),
+  checklist     jsonb not null default '{}'::jsonb check (jsonb_typeof(checklist) = 'object'),
+  criado_em     timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+create table if not exists public.auditorias_fragilidades (
+  id            uuid primary key default gen_random_uuid(),
+  auditoria_id  uuid not null references public.auditorias (id) on delete cascade,
+  numero        integer not null default 1 check (numero between 1 and 9999),
+  tema_id       text check (tema_id is null or length(tema_id) <= 20),
+  titulo        text not null check (length(btrim(titulo)) between 1 and 200),
+  grupo         text check (grupo is null or length(grupo) <= 80),
+  operacoes     text check (operacoes is null or length(operacoes) <= 300),
+  estado        text check (estado is null or length(estado) <= 3000),
+  fragilidade   text check (fragilidade is null or length(fragilidade) <= 3000),
+  criticidade   text check (criticidade is null or criticidade in ('Alta', 'Média', 'Baixa')),
+  prazo         text check (prazo is null or prazo in ('Longo', 'Médio', 'Curto')),
+  atuacao       text check (atuacao is null or atuacao in ('Corporativo', 'Operação')),
+  nivel         integer generated always as (
+                  case when criticidade is null or prazo is null or atuacao is null then null else
+                    (case criticidade when 'Alta' then 10 when 'Média' then 5 else 1 end)
+                  + (case prazo when 'Curto' then 10 when 'Médio' then 5 else 1 end)
+                  + (case atuacao when 'Corporativo' then 2 else 1 end) end) stored,
+  sugestao      text check (sugestao is null or length(sugestao) <= 4000),
+  referencias   text[] not null default '{}',
+  base_extra    text check (base_extra is null or length(base_extra) <= 1000),
+  itens         text[] not null default '{}',
+  situacao      text not null default 'aberta' check (situacao in ('aberta', 'andamento', 'concluida')),
+  responsavel   text check (responsavel is null or length(responsavel) <= 120),
+  prazo_data    date,
+  observacao    text check (observacao is null or length(observacao) <= 2000),
+  criado_em     timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+create index if not exists auditorias_fragilidades_auditoria_idx on public.auditorias_fragilidades (auditoria_id);
+
+create or replace function public.auditorias_normalizar() returns trigger
+language plpgsql as $$
+begin
+  new.titulo := btrim(new.titulo);
+  new.cliente := nullif(btrim(new.cliente), '');
+  new.local := nullif(btrim(new.local), '');
+  new.operacoes := nullif(btrim(new.operacoes), '');
+  new.avaliador1 := nullif(btrim(new.avaliador1), '');
+  new.avaliador2 := nullif(btrim(new.avaliador2), '');
+  new.observacao := nullif(btrim(new.observacao), '');
+  new.checklist := coalesce(new.checklist, '{}'::jsonb);
+  new.atualizado_em := now();
+  return new;
+end $$;
+drop trigger if exists auditorias_normalizar on public.auditorias;
+create trigger auditorias_normalizar before insert or update on public.auditorias
+  for each row execute function public.auditorias_normalizar();
+
+create or replace function public.auditorias_fragilidades_normalizar() returns trigger
+language plpgsql as $$
+begin
+  new.titulo := btrim(new.titulo);
+  new.tema_id := nullif(btrim(new.tema_id), '');
+  new.grupo := nullif(btrim(new.grupo), '');
+  new.operacoes := nullif(btrim(new.operacoes), '');
+  new.estado := nullif(btrim(new.estado), '');
+  new.fragilidade := nullif(btrim(new.fragilidade), '');
+  new.sugestao := nullif(btrim(new.sugestao), '');
+  new.base_extra := nullif(btrim(new.base_extra), '');
+  new.responsavel := nullif(btrim(new.responsavel), '');
+  new.observacao := nullif(btrim(new.observacao), '');
+  new.referencias := coalesce(new.referencias, '{}');
+  new.itens := coalesce(new.itens, '{}');
+  new.atualizado_em := now();
+  return new;
+end $$;
+drop trigger if exists auditorias_fragilidades_normalizar on public.auditorias_fragilidades;
+create trigger auditorias_fragilidades_normalizar before insert or update on public.auditorias_fragilidades
+  for each row execute function public.auditorias_fragilidades_normalizar();
+
+alter table public.auditorias enable row level security;
+alter table public.auditorias_fragilidades enable row level security;
+revoke all on public.auditorias, public.auditorias_fragilidades from anon;
+grant select, insert, update, delete on public.auditorias, public.auditorias_fragilidades to authenticated, service_role;
+revoke truncate, trigger, references on public.auditorias, public.auditorias_fragilidades from authenticated;
+
+drop policy if exists "auditorias - quem tem o modulo projetos" on public.auditorias;
+create policy "auditorias - quem tem o modulo projetos" on public.auditorias
+  for all to authenticated
+  using ((select public.pode('projetos')))
+  with check ((select public.pode('projetos')));
+
+drop policy if exists "fragilidades - quem tem o modulo projetos" on public.auditorias_fragilidades;
+create policy "fragilidades - quem tem o modulo projetos" on public.auditorias_fragilidades
+  for all to authenticated
+  using ((select public.pode('projetos')))
+  with check ((select public.pode('projetos')));
