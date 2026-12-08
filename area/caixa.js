@@ -668,7 +668,7 @@ function renderAcerto() {
   if (!l.ativo) return;
   const quando = l.dia < DIA_ACERTO ? `até o dia ${DIA_ACERTO}` : l.dia === DIA_ACERTO ? "hoje é o dia" : `passou do dia ${DIA_ACERTO}`;
   box.innerHTML = `<div class="acerto-texto"><b>Acerto de caixa – financeiro ${esc(nomesEmpresas())}</b><span>${quando}: gere o resumo do período, confira e envie junto com as notinhas e os comprovantes.</span></div>
-    <button class="btn btn-primary" type="button" data-acerto-resumo>Gerar o resumo</button>
+    <button class="btn btn-primary" type="button" data-acerto-resumo>Abrir o fechamento</button>
     <label class="acerto-menu"><span class="sr">Lembrete</span><select data-acerto-escolha aria-label="Lembrete do acerto">
       <option value="">Lembrete…</option><option value="amanha">Lembrar amanhã</option><option value="realizado">Acerto realizado</option><option value="descartar">Descartar lembrete</option></select></label>`;
 }
@@ -698,7 +698,7 @@ function desenharFechamento() {
   const dlg = $("#dlg-fechamento");
   const r = fech.r;
   if (fech.ver) {
-    dlg.innerHTML = `<div class="dlg-cab"><h2 id="titulo-fechamento">Resumo do acerto</h2><button class="btn-link" data-fechar type="button">Fechar</button></div>
+    dlg.innerHTML = `<div class="dlg-cab"><h2 id="titulo-fechamento">Fechamento do acerto</h2><button class="btn-link" data-fechar type="button">Fechar</button></div>
       <div class="dlg-corpo"><style>${CSS_RELATORIO}</style>${relatorioHtml(r, doCaixa(), sig, { titulo: `Acerto de caixa – ${nomesEmpresas()}`, nomes: perfil.nome || "" })}</div>
       <div class="dlg-rodape">
         <button class="btn btn-claro esquerda" type="button" data-fech="voltar">Alterar valores</button>
@@ -709,7 +709,7 @@ function desenharFechamento() {
     return;
   }
   const empresaOpcoes = (id) => opcoes([["", "sem empresa"], ...doCaixa().map((e) => [e.id, e.nome])], id || "");
-  dlg.innerHTML = `<div class="dlg-cab"><h2 id="titulo-fechamento">Resumo do acerto: conferir e alterar</h2><button class="btn-link" data-fechar type="button">Fechar</button></div>
+  dlg.innerHTML = `<div class="dlg-cab"><h2 id="titulo-fechamento">Fechamento do acerto: conferir e alterar</h2><button class="btn-link" data-fechar type="button">Fechar</button></div>
     <div class="dlg-corpo fech">
       <p class="dica">Montado com o que está no sistema. Confira e altere o que precisar (qualquer valor): o relatório sai do que estiver aqui, e nada no caixa muda. Despesas a aprovar ficam de fora.</p>
       <div class="campos">
@@ -739,7 +739,7 @@ function desenharFechamento() {
       <button class="btn-link" type="button" data-fech="mais-pend">+ Pendente</button>
       <div id="fech-totais"></div>
     </div>
-    <div class="dlg-rodape"><button class="btn btn-claro" type="button" data-fechar>Cancelar</button><button class="btn btn-primary" type="button" data-fech="ver">Ver o relatório</button></div>`;
+    <div class="dlg-rodape"><button class="btn btn-claro esquerda" type="button" data-fechar>Cancelar</button><button class="btn btn-claro" type="button" data-fech="imprimir">Imprimir ou PDF</button><button class="btn btn-primary" type="button" data-fech="ver">Ver o relatório</button></div>`;
   totaisFechamento();
 }
 
