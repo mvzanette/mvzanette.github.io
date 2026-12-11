@@ -929,9 +929,15 @@ svg.i {
   margin-top: 18px;
 }
 
-.highlight-4 {
-  grid-template-columns: repeat(4, 1fr);
-  margin: 0 0 28px;
+
+.grid-2-topo {
+  margin-top: 0;
+}
+
+/* Âncoras antigas mantidas para links já publicados (ex.: projetos.html#gestao-frotas-ativos) */
+.ancora {
+  display: block;
+  height: 0;
 }
 
 .svc-mais {
@@ -1012,6 +1018,17 @@ svg.i {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   margin-top: 24px;
+}
+
+/* Depois de .highlight-grid para valer a quantidade de colunas */
+.highlight-4 {
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0 0 28px;
+}
+
+.highlight-3 {
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 0 28px;
 }
 
 .highlight {
