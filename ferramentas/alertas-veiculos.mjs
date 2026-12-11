@@ -32,10 +32,10 @@ const escapar = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;"
 
 // Avisos de cada pessoa: { perfil_id: { alertas, novos, quadros } }. Cada veículo avisa o dono e as pessoas com quem ele
 // foi compartilhado; a chave guardada leva o id da pessoa (novos = chaves ainda não enviadas a ela).
-export function avisosPorPessoa({ veiculos, marcadores, planos, servicos, enviados = new Set(), dia = hoje }) {
+export function avisosPorPessoa({ veiculos, marcadores, planos, servicos, programas = [], enviados = new Set(), dia = hoje }) {
   const porPessoa = new Map();
   for (const v of veiculos.filter((x) => x.ativo !== false)) {
-    const q = quadroVeiculo(v, { marcadores, planos, servicos, hoje: dia });
+    const q = quadroVeiculo(v, { marcadores, planos, servicos, programas, hoje: dia });
     for (const pessoa of new Set([v.perfil_id, ...(v.compartilhado_com || [])])) {
       if (!porPessoa.has(pessoa)) porPessoa.set(pessoa, []);
       porPessoa.get(pessoa).push(q);
@@ -119,8 +119,10 @@ async function principal() {
     rest("veiculos_avisos?select=chave"),
     rest("perfis?select=id,email,nome,situacao&situacao=eq.ativo"),
   ]);
+  // Planos de manutenção (as atividades de um plano saem num aviso só); antes do SQL deles, segue sem
+  const programas = await rest("veiculos_planos_manutencao?select=*").catch(() => []);
   const enviados = new Set(avisos.map((a) => a.chave));
-  const lista = avisosPorPessoa({ veiculos, marcadores, planos, servicos, enviados });
+  const lista = avisosPorPessoa({ veiculos, marcadores, planos, servicos, programas, enviados });
   console.log(`${lista.size} pessoa(s) com aviso novo dos veículos hoje (${dataBR(hoje)}).`);
   if (!lista.size) return;
 

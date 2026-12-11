@@ -29,6 +29,87 @@ export const SUGESTOES_PREVENTIVA = [
   "Óleo hidráulico", "Óleo da transmissão", "Graxa / lubrificação",
 ];
 
+// Planos de manutenção: um conjunto de atividades de um veículo (detalhado, ex.: o plano do manual) ou um item só
+// (simples, ex.: "Revisão a cada 5.000 km"). Cada atividade é uma preventiva (veiculos_planos) ligada ao plano.
+export const ACOES = [
+  ["inspecionar", "Inspecionar / verificar"], ["trocar", "Trocar"], ["limpar", "Limpar"], ["ajustar", "Ajustar"],
+  ["lubrificar", "Lubrificar"], ["completar", "Completar nível"], ["revisar", "Revisão completa"], ["outro", "Outro"],
+];
+export const ROTULO_ACAO = Object.fromEntries(ACOES.map(([k, v]) => [k, v.split(" / ")[0]]));
+export const TIPOS_PLANO = [["detalhado", "Detalhado: uma linha por atividade"], ["simples", "Simples: um item só (ex.: revisão a cada 5.000 km)"]];
+export const CONTAGENS = [
+  ["ultima", "A partir da última vez feita"],
+  ["calendario", "Pelo calendário fixo desde o início (revisões de concessionária)"],
+];
+
+// Modelos prontos para começar um plano. Elite 125 2025+: Manual do Proprietário Honda Elite 125 (2025), D2203-MAN-1357,
+// Tabela de Manutenção p. 47–49 (km) e calendário de revisões (1.000 km ou 6 meses, 6.000 km ou 12 meses e depois a cada
+// 6.000 km ou 6 meses). O tempo de cada atividade segue esse calendário: a coluna de 6.000 km é a revisão de 12 meses,
+// a de 12.000 km a de 18 meses e assim por diante (cada 6.000 km = 6 meses).
+const it = (nome, acao, primeira_km, primeira_meses, intervalo_km, intervalo_meses, observacao = null) =>
+  ({ nome, acao, primeira_km, primeira_meses, intervalo_km, intervalo_meses, observacao });
+export const MODELOS_PLANO = [
+  {
+    id: "elite125-2025", nome: "Plano do manual – Honda Elite 125 (2025 em diante)", tipo: "detalhado", contagem: "calendario",
+    fonte: "Manual do Proprietário Honda Elite 125 (2025), D2203-MAN-1357, Tabela de Manutenção p. 47–49",
+    observacao: "Antes de pilotar: nível de combustível, nível do óleo do motor (completar se preciso), luzes e buzina. " +
+      "Uso severo (poeira, lama, chuva, acelerações fortes): filtro de ar e respiro com mais frequência. " +
+      "O tempo de cada atividade segue o calendário de revisões do manual (cada 6.000 km = 6 meses; a 1ª de 6.000 km é aos 12 meses).",
+    itens: [
+      it("Sistema de diagnóstico Honda", "inspecionar", 1000, 6, 6000, 6, "Nota 7: requer habilidade mecânica."),
+      it("Linha de combustível", "inspecionar", 6000, 12, 6000, 6),
+      it("Acelerador", "inspecionar", 6000, 12, 6000, 6),
+      it("Filtro de ar", "trocar", 18000, 24, 18000, 18, "Nota 3: mais frequente com poeira, lama ou umidade."),
+      it("Respiro do motor", "limpar", 6000, 12, 6000, 6, "Nota 4: mais frequente com chuva ou acelerações fortes."),
+      it("Vela de ignição", "inspecionar", 6000, 12, 12000, 12, "Verifica aos 6.000, 18.000, 30.000 km; troca nos intermediários."),
+      it("Vela de ignição", "trocar", 12000, 18, 12000, 12),
+      it("Folga das válvulas", "inspecionar", 6000, 12, 6000, 6),
+      it("Óleo do motor", "trocar", 1000, 6, 6000, 6, "Notas 5 e 6: verificar o nível antes de pilotar; trocar pelo menos uma vez por ano."),
+      it("Tela do filtro de óleo do motor", "limpar", 12000, 18, 12000, 12),
+      it("Marcha lenta", "inspecionar", 1000, 6, 6000, 6),
+      it("Sistema de controle de emissões evaporativas", "inspecionar", 18000, 24, 18000, 18),
+      it("Correia de transmissão", "inspecionar", 12000, 18, 24000, 24, "Verifica aos 12.000 e 36.000 km; troca aos 24.000 km."),
+      it("Correia de transmissão", "trocar", 24000, 30, 24000, 24),
+      it("Óleo da transmissão final", "trocar", null, 24, null, 24, "A cada 2 anos. Nota 7: requer habilidade mecânica."),
+      it("Bateria", "inspecionar", 6000, 12, 6000, 6),
+      it("Fluido de freio", "inspecionar", 6000, 12, 6000, 6),
+      it("Fluido de freio", "trocar", null, 24, null, 24, "A cada 2 anos. Nota 7: requer habilidade mecânica."),
+      it("Pastilhas e sapatas de freio (desgaste)", "inspecionar", 6000, 12, 6000, 6),
+      it("Sistema de freio", "inspecionar", 1000, 6, 6000, 6),
+      it("Trava do freio traseiro (funcionamento)", "inspecionar", 6000, 12, 6000, 6),
+      it("Facho do farol", "inspecionar", 6000, 12, 6000, 6),
+      it("Sapatas da embreagem (desgaste)", "inspecionar", 12000, 18, 12000, 12, "Nota 7: requer habilidade mecânica."),
+      it("Cavalete lateral", "inspecionar", 6000, 12, 6000, 6),
+      it("Suspensões", "inspecionar", 6000, 12, 6000, 6),
+      it("Porcas, parafusos e fixações", "inspecionar", 1000, 6, 12000, 12, "Verifica aos 1.000 km e depois a cada 12.000 km."),
+      it("Rodas e pneus", "inspecionar", 6000, 12, 6000, 6, "Nota 7: requer habilidade mecânica."),
+      it("Rolamentos da coluna de direção", "inspecionar", 12000, 18, 12000, 12, "Nota 7: requer habilidade mecânica."),
+    ],
+  },
+  {
+    id: "elite125-2025-simples", nome: "Revisão periódica Honda Elite 125 (2025 em diante)", tipo: "simples", contagem: "calendario",
+    fonte: "Manual do Proprietário Honda Elite 125 (2025): revisões aos 1.000 km ou 6 meses, 6.000 km ou 12 meses e depois a cada 6.000 km ou 6 meses",
+    observacao: "Dar baixa a cada revisão feita na concessionária.",
+    itens: [it("Revisão periódica na concessionária", "revisar", 1000, 6, 6000, 6)],
+  },
+  {
+    id: "simples-5000", nome: "Manutenção preventiva 5.000 km", tipo: "simples", contagem: "ultima", fonte: null,
+    observacao: "Ajuste o intervalo ao manual do veículo.",
+    itens: [it("Manutenção preventiva 5.000 km", "revisar", null, null, 5000, 6)],
+  },
+  {
+    id: "basico-detalhado", nome: "Plano básico (exemplo detalhado)", tipo: "detalhado", contagem: "ultima", fonte: null,
+    observacao: "Exemplo para editar: troque os intervalos pelos do manual do veículo.",
+    itens: [
+      it("Óleo do motor", "trocar", null, null, 5000, 12),
+      it("Filtro de óleo", "trocar", null, null, 10000, 12),
+      it("Filtro de ar", "trocar", null, null, 10000, 12),
+      it("Fluido de freio", "trocar", null, null, null, 24),
+      it("Pneus e calibragem", "inspecionar", null, null, 5000, 6),
+    ],
+  },
+];
+
 const DIA = 86400000;
 const usaKm = (v) => !v || v.medidor !== "horas";
 const usaHoras = (v) => !!v && v.medidor !== "km";
@@ -103,13 +184,38 @@ export function situacaoMarcador(atual, hoje = hojeISO()) {
 }
 
 // Última vez que a preventiva foi feita: o serviço mais recente ligado a ela ou, sem serviço, a informada no cadastro
-export function ultimaDoPlano(plano, servicos = []) {
+// Sem nenhuma das duas, vale o início do plano de manutenção (data, km e horas de quando o veículo começou a contar;
+// sem data, a de aquisição do veículo): a primeira vez é contada a partir dele.
+export function ultimaDoPlano(plano, servicos = [], programa = null, veiculo = null) {
   const feitos = servicos.filter((s) => s.veiculo_id === plano.veiculo_id && (s.planos || []).includes(plano.id))
     .sort((a, b) => b.data.localeCompare(a.data) || (n(b.km) ?? 0) - (n(a.km) ?? 0));
   if (feitos.length) return { data: feitos[0].data, km: n(feitos[0].km), horas: n(feitos[0].horas), servico: feitos[0], vezes: feitos.length };
   if (plano.ultima_data || n(plano.ultima_km) != null || n(plano.ultima_horas) != null)
     return { data: plano.ultima_data || null, km: n(plano.ultima_km), horas: n(plano.ultima_horas), servico: null, vezes: 0 };
+  const ini = inicioDoPrograma(programa, veiculo);
+  if (ini) return { ...ini, servico: null, vezes: 0, inicio: true };
   return null;
+}
+export function inicioDoPrograma(programa, veiculo = null) {
+  if (!programa) return null;
+  const data = programa.inicio_data || (veiculo && veiculo.aquisicao) || null;
+  const km = n(programa.inicio_km), horas = n(programa.inicio_horas);
+  return data || km != null || horas != null ? { data, km, horas } : null;
+}
+
+// Próximo vencimento num critério (meses, km ou horas). Contando da última vez: última + intervalo (da primeira vez, se
+// ainda não foi feita: início + "1ª vez"). Pelo calendário fixo: a próxima data/marca da sequência início + 1ª vez +
+// k × intervalo depois da última vez feita. Feita pouco antes da marca (até 25% do intervalo, no máximo a folga: 45 dias,
+// 1.000 km ou 25 h), ela já vale para aquela marca.
+export const FOLGA_CALENDARIO = { meses: 1.5, km: 1000, horas: 25 };
+export function proximoAlvo({ base, inicio = null, primeira = null, intervalo, calendario = false, somar, folgaMax = Infinity }) {
+  const prim = primeira ?? intervalo;
+  if (base.inicio) return somar(base.valor, prim);
+  if (!calendario || inicio == null) return somar(base.valor, intervalo);
+  const folga = somar(base.valor, Math.min(intervalo * 0.25, folgaMax));
+  let alvo = somar(inicio, prim);
+  for (let k = 1; k < 2000 && !(alvo > folga); k++) alvo = somar(inicio, prim + k * intervalo);
+  return alvo;
 }
 
 const ORDEM = { vencida: 3, proxima: 2, ok: 1, sem: 0 };
@@ -119,9 +225,14 @@ export const avisoDias = (p) => n(p.aviso_dias) ?? AVISO_DIAS_PADRAO;
 
 // Situação de uma preventiva: a última, a próxima (data, km, horas), quanto falta em cada critério e o estado
 // (vencida · proxima · ok · sem = falta informar quando foi feita). Vale o critério que vencer primeiro.
-export function situacaoPlano(plano, veiculo, { servicos = [], atual = null, uso = {}, hoje = hojeISO() } = {}) {
-  const ultima = ultimaDoPlano(plano, servicos);
-  const r = { plano, ultima, proxima: {}, criterios: [], estado: "sem", previsao: null };
+export function situacaoPlano(plano, veiculo, { servicos = [], atual = null, uso = {}, hoje = hojeISO(), programa = null } = {}) {
+  const ultima = ultimaDoPlano(plano, servicos, programa, veiculo);
+  const r = { plano, programa, ultima, proxima: {}, criterios: [], estado: "sem", previsao: null };
+  const cal = !!programa && programa.contagem === "calendario";
+  const ini = inicioDoPrograma(programa, veiculo) || {};
+  const alvo = (campo, valor, inicio, intervalo, somar) => proximoAlvo({ base: { valor, inicio: ultima.inicio }, inicio, calendario: cal,
+    primeira: n(plano[`primeira_${campo}`]), intervalo, somar, folgaMax: FOLGA_CALENDARIO[campo] });
+  const somaNum = (a, b) => Math.round((a + b) * 10) / 10;
   if (!ultima) {
     r.texto = "Informe quando foi feita pela última vez";
     return r;
@@ -129,30 +240,30 @@ export function situacaoPlano(plano, veiculo, { servicos = [], atual = null, uso
   const meses = n(plano.intervalo_meses), ikm = usaKm(veiculo) ? n(plano.intervalo_km) : null, ih = usaHoras(veiculo) ? n(plano.intervalo_horas) : null;
   const est = (falta, aviso) => (falta <= 0 ? "vencida" : falta <= aviso ? "proxima" : "ok");
   if (meses && ultima.data) {
-    const data = somarMeses(ultima.data, meses);
+    const data = alvo("meses", ultima.data, ini.data || null, meses, somarMeses);
     const falta = diasEntre(hoje, data);
     r.proxima.data = data;
     r.criterios.push({ tipo: "tempo", falta, estado: est(falta, avisoDias(plano)), quando: data,
       texto: falta < 0 ? `venceu em ${dataBR(data)} (${textoDias(falta)})` : `vence em ${dataBR(data)} (${textoDias(falta)})` });
   }
   if (ikm && ultima.km != null) {
-    const alvo = ultima.km + ikm;
-    r.proxima.km = alvo;
+    const alvoKm = alvo("km", ultima.km, ini.km ?? null, ikm, somaNum);
+    r.proxima.km = alvoKm;
     if (atual && atual.km != null) {
-      const falta = alvo - atual.km;
+      const falta = alvoKm - atual.km;
       const quando = uso.kmDia && falta > 0 ? somarDias(hoje, falta / uso.kmDia) : null;
       r.criterios.push({ tipo: "km", falta, estado: est(falta, avisoKm(plano)), quando,
-        texto: falta <= 0 ? `passou ${kmBR(-falta)} dos ${kmBR(alvo)}` : `faltam ${kmBR(falta)} (aos ${kmBR(alvo)})` });
+        texto: falta <= 0 ? `passou ${kmBR(-falta)} dos ${kmBR(alvoKm)}` : `faltam ${kmBR(falta)} (aos ${kmBR(alvoKm)})` });
     }
   }
   if (ih && ultima.horas != null) {
-    const alvo = ultima.horas + ih;
-    r.proxima.horas = alvo;
+    const alvoH = alvo("horas", ultima.horas, ini.horas ?? null, ih, somaNum);
+    r.proxima.horas = alvoH;
     if (atual && atual.horas != null) {
-      const falta = alvo - atual.horas;
+      const falta = alvoH - atual.horas;
       const quando = uso.horasDia && falta > 0 ? somarDias(hoje, falta / uso.horasDia) : null;
       r.criterios.push({ tipo: "horas", falta, estado: est(falta, avisoHoras(plano)), quando,
-        texto: falta <= 0 ? `passou ${horasBR(-falta)} das ${horasBR(alvo)}` : `faltam ${horasBR(falta)} (às ${horasBR(alvo)})` });
+        texto: falta <= 0 ? `passou ${horasBR(-falta)} das ${horasBR(alvoH)}` : `faltam ${horasBR(falta)} (às ${horasBR(alvoH)})` });
     }
   }
   if (!r.criterios.length) {
@@ -177,19 +288,43 @@ export const ROTULO_MARCADOR = { atrasado: "Leitura atrasada", atualizar: "Atual
 export const CLASSE_MARCADOR = { atrasado: "s-vencida", atualizar: "s-vencendo", ok: "s-ativa", sem: "s-sem-data" };
 
 // Quadro completo de um veículo: leituras, leitura atual, ritmo de uso, marcador e preventivas
-export function quadroVeiculo(veiculo, { marcadores = [], planos = [], servicos = [], hoje = hojeISO() } = {}) {
+// (programas = planos de manutenção; uma atividade de plano desativado não conta)
+export function quadroVeiculo(veiculo, { marcadores = [], planos = [], servicos = [], programas = [], hoje = hojeISO() } = {}) {
   const leituras = leiturasDo(veiculo.id, marcadores, servicos);
   const atual = leituraAtual(leituras);
   const uso = ritmo(leituras, hoje);
   const marcador = situacaoMarcador(atual, hoje);
   const doVeiculo = servicos.filter((s) => s.veiculo_id === veiculo.id);
-  const preventivas = planos.filter((p) => p.veiculo_id === veiculo.id && p.ativo !== false)
-    .map((p) => situacaoPlano(p, veiculo, { servicos: doVeiculo, atual, uso, hoje }))
+  const progs = programas.filter((g) => g.veiculo_id === veiculo.id);
+  const programaDe = (p) => (p.plano_manutencao_id && progs.find((g) => g.id === p.plano_manutencao_id)) || null;
+  const preventivas = planos.filter((p) => p.veiculo_id === veiculo.id && p.ativo !== false && (programaDe(p) || {}).ativo !== false)
+    .map((p) => situacaoPlano(p, veiculo, { servicos: doVeiculo, atual, uso, hoje, programa: programaDe(p) }))
     .sort((a, b) => ORDEM[b.estado] - ORDEM[a.estado] || String(a.previsao || "9999").localeCompare(String(b.previsao || "9999")));
+  const paradas = progs.filter((g) => g.ativo !== false)
+    .map((g) => ({ programa: g, ...proximaParada(preventivas.filter((p) => p.programa && p.programa.id === g.id), hoje) }));
   const estado = veiculo.ativo === false ? "inativo"
     : preventivas.some((p) => p.estado === "vencida") || marcador.estado === "atrasado" ? "vencida"
     : preventivas.some((p) => p.estado === "proxima") || marcador.estado === "atualizar" ? "proxima" : "ok";
-  return { veiculo, leituras, atual, uso, marcador, preventivas, estado };
+  return { veiculo, leituras, atual, uso, marcador, preventivas, paradas, estado };
+}
+
+// Próxima parada de um plano de manutenção: o que vence primeiro (pior situação e, no empate, a data prevista) e as
+// atividades que vencem junto (até 30 dias ou 1.000 km / 50 h depois dela, ou já vencidas/próximas).
+const quandoDe = (s) => [s.proxima.data, s.previsao].filter(Boolean).sort()[0] || null;
+export function proximaParada(situacoes, hoje = hojeISO()) {
+  const comBase = situacoes.filter((s) => s.estado !== "sem");
+  const semBase = situacoes.length - comBase.length;
+  if (!comBase.length) return { itens: [], semBase, estado: situacoes.length ? "sem" : "ok", texto: situacoes.length ? "Informe quando foi feita pela última vez" : "Sem atividades" };
+  const lider = [...comBase].sort((a, b) => ORDEM[b.estado] - ORDEM[a.estado] || String(quandoDe(a) || "9999").localeCompare(String(quandoDe(b) || "9999"))
+    || (a.proxima.km ?? Infinity) - (b.proxima.km ?? Infinity))[0];
+  const data = quandoDe(lider), km = lider.proxima.km ?? null, horas = lider.proxima.horas ?? null;
+  const limData = data ? somarDias(data, 30) : null;
+  const itens = comBase.filter((s) => s === lider || s.estado === "vencida" || (lider.estado !== "ok" && s.estado === "proxima")
+    || (limData && quandoDe(s) && quandoDe(s) <= limData) || (km != null && s.proxima.km != null && s.proxima.km <= km + 1000)
+    || (horas != null && s.proxima.horas != null && s.proxima.horas <= horas + 50));
+  const estado = itens.reduce((e, s) => (ORDEM[s.estado] > ORDEM[e] ? s.estado : e), "ok");
+  const quando = [data ? `${data < hoje ? "desde" : "até"} ${dataBR(data)}` : "", km != null ? `aos ${kmBR(km)}` : "", horas != null ? `às ${horasBR(horas)}` : ""].filter(Boolean).join(" ou ");
+  return { itens, lider, data, km, horas, estado, semBase, texto: `${quando || "—"}: ${itens.length} ${itens.length === 1 ? "atividade" : "atividades"}` };
 }
 
 // Alertas (tela e e-mail): preventivas vencidas e próximas, leituras atrasadas ou perto do prazo e veículos sem leitura.
@@ -207,8 +342,27 @@ export function alertasVeiculos(quadros, hoje = hojeISO()) {
         texto: q.marcador.texto + ". A leitura precisa ser feita pelo menos a cada 3 meses.",
         chave: `m:${v.id}:${base}:${q.marcador.estado}${q.marcador.estado === "atrasado" ? ":" + semana : ""}` });
     }
+    // Atividades de um plano de manutenção viram um aviso só por plano (a parada), com a lista do que fazer
+    const porPrograma = new Map();
     for (const p of q.preventivas) {
-      if (p.estado !== "vencida" && p.estado !== "proxima") continue;
+      if (!p.programa || (p.estado !== "vencida" && p.estado !== "proxima")) continue;
+      if (!porPrograma.has(p.programa.id)) porPrograma.set(p.programa.id, []);
+      porPrograma.get(p.programa.id).push(p);
+    }
+    for (const lista2 of porPrograma.values()) {
+      const g = lista2[0].programa;
+      const gravidade = lista2.some((p) => p.estado === "vencida") ? "vencida" : "proxima";
+      const lider = [...lista2].sort((a, b) => ORDEM[b.estado] - ORDEM[a.estado] || String(quandoDe(a) || "9999").localeCompare(String(quandoDe(b) || "9999")))[0];
+      const nomes = lista2.map((p) => `${p.plano.acao && p.plano.acao !== "revisar" ? `${ROTULO_ACAO[p.plano.acao] || ""} ` : ""}${p.plano.nome}`.trim());
+      const base = lista2.map((p) => `${p.plano.id}/${p.ultima ? `${p.ultima.data || ""}/${p.ultima.km ?? ""}/${p.ultima.horas ?? ""}` : ""}`).sort().join(",");
+      lista.push({ tipo: "programa", gravidade, veiculo: v, programa: g, planos: lista2.map((p) => p.plano),
+        titulo: lista2.length === 1 && g.tipo === "simples" ? `${v.nome}: ${lista2[0].plano.nome} ${gravidade === "vencida" ? "vencida" : "está próxima"}`
+          : `${v.nome}: ${g.nome}, ${lista2.length} ${lista2.length === 1 ? "atividade" : "atividades"} ${gravidade === "vencida" ? (lista2.length === 1 ? "vencida" : "vencidas") : (lista2.length === 1 ? "próxima" : "próximas")}`,
+        texto: `${lider.texto}.${lista2.length > 1 || g.tipo !== "simples" ? ` Fazer: ${nomes.slice(0, 8).join(", ")}${nomes.length > 8 ? ` e mais ${nomes.length - 8}` : ""}.` : ""}`,
+        chave: `g:${g.id}:${hashTexto(base)}:${gravidade}${gravidade === "vencida" ? ":" + semana : ""}` });
+    }
+    for (const p of q.preventivas) {
+      if (p.programa || (p.estado !== "vencida" && p.estado !== "proxima")) continue;
       const base = p.ultima ? `${p.ultima.data || ""}/${p.ultima.km ?? ""}/${p.ultima.horas ?? ""}` : "";
       lista.push({ tipo: "preventiva", gravidade: p.estado, veiculo: v, plano: p.plano,
         titulo: `${v.nome}: ${p.plano.nome} ${p.estado === "vencida" ? "vencida" : "está próxima"}`,
@@ -217,6 +371,12 @@ export function alertasVeiculos(quadros, hoje = hojeISO()) {
     }
   }
   return lista.sort((a, b) => ORDEM[b.gravidade] - ORDEM[a.gravidade]);
+}
+// Resumo curto de um texto (as chaves dos avisos guardadas no banco ficam pequenas)
+export function hashTexto(t) {
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return h.toString(36);
 }
 export const medidorTexto = (v) => (v.medidor === "horas" ? "horas" : v.medidor === "ambos" ? "km e horas" : "km");
 
@@ -259,8 +419,11 @@ export function custoPorKm(total, leituras, de, ate) {
 // Quadros e alertas de todos os veículos que a pessoa vê (início e tarefas pendentes)
 export async function carregarAlertasVeiculos(armazem, hoje = hojeISO()) {
   const ler = (nome) => armazem.colecao(nome).listar();
-  const [veiculos, marcadores, planos, servicos] = await Promise.all(["veiculos", "veiculos_marcadores", "veiculos_planos", "veiculos_servicos"].map(ler));
-  const quadros = veiculos.filter((v) => v.ativo !== false).map((v) => quadroVeiculo(v, { marcadores, planos, servicos, hoje }));
+  const [veiculos, marcadores, planos, servicos, programas] = await Promise.all([
+    ...["veiculos", "veiculos_marcadores", "veiculos_planos", "veiculos_servicos"].map(ler),
+    ler("veiculos_planos_manutencao").catch(() => []), // antes de rodar o SQL dos planos de manutenção
+  ]);
+  const quadros = veiculos.filter((v) => v.ativo !== false).map((v) => quadroVeiculo(v, { marcadores, planos, servicos, programas, hoje }));
   return { quadros, alertas: alertasVeiculos(quadros, hoje) };
 }
 

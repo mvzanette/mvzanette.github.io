@@ -99,6 +99,23 @@
 .veic-arquivos { display: grid; gap: 6px; margin-top: 10px; }
 .veic-arquivos small { font-weight: 400; color: var(--muted); }
 
+/* Planos de manutenção */
+.veic-tabela .veic-plano-cab td { background: var(--c-fff8e1, #fff8e1); border-top: 2px solid var(--yellow); }
+:root[data-tema="escuro"] .veic-tabela .veic-plano-cab td { background: #2f2a1a; }
+.veic-plano-linha { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.veic-parada { font-size: 0.85rem; font-weight: 600; }
+.veic-ativs { min-width: 760px; }
+.veic-ativs th, .veic-ativs td { padding: 6px; vertical-align: middle; }
+.veic-ativs input, .veic-ativs select { width: 100%; min-width: 0; }
+.veic-ativs td:first-child { min-width: 200px; }
+.veic-ativs td:nth-child(2) { min-width: 130px; }
+.veic-ativs td:nth-child(n+3):not(:last-child) { width: 78px; }
+.veic-ativs td.veic-prim { background: var(--gray-100); }
+:root[data-tema="escuro"] .veic-ativs td.veic-prim { background: #23272c; }
+.veic-grupo-prev + .veic-grupo-prev { margin-top: 14px; }
+.veic-grupo-prev > p { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 0 0 8px; }
+.veic-alinhar { display: flex; align-items: flex-end; }
+
 @media (max-width: 720px) {
   .veic-cards, .veic-grade { grid-template-columns: 1fr; }
   .veic-item { grid-template-columns: 1fr 64px 100px auto; }

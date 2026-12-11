@@ -8,6 +8,7 @@ import { $, $$, esc, moeda, avisar, opcoes, prepararDialogos, numeroDigitado, ba
 
 let armazem, perfil;
 let veiculos = [], marcadores = [], planos = [], servicos = [], anexos = [], donos = new Map(), pessoas = [];
+let programas = []; // planos de manutenção (cada um com as suas atividades em planos)
 let quadros = [], alertas = [];
 let filtroVeiculo = ""; // "" = todos
 let aba = "geral";
@@ -26,10 +27,12 @@ const etiqueta = (classe, texto, detalhe = "") => `<span class="etiqueta ${class
 
 // ---------------------------------------------------------------- carregar e calcular
 async function recarregar() {
-  [veiculos, marcadores, planos, servicos, anexos] = await Promise.all([
+  [veiculos, marcadores, planos, servicos, anexos, programas] = await Promise.all([
     col("veiculos").listar(), col("veiculos_marcadores").listar(), col("veiculos_planos").listar(),
     col("veiculos_servicos").listar(), col("veiculos_anexos").listar(),
+    col("veiculos_planos_manutencao").listar().catch(() => []), // antes de rodar o SQL dos planos de manutenção
   ]);
+  programas.sort((a, b) => (a.ativo === false) - (b.ativo === false) || a.nome.localeCompare(b.nome, "pt-BR"));
   veiculos.sort((a, b) => (a.ativo === false) - (b.ativo === false) || a.nome.localeCompare(b.nome, "pt-BR"));
   servicos.sort((a, b) => b.data.localeCompare(a.data) || String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
   if (filtroVeiculo && !veiculoDe(filtroVeiculo)) filtroVeiculo = "";
@@ -38,7 +41,7 @@ async function recarregar() {
 }
 
 function calcular() {
-  quadros = veiculos.map((v) => V.quadroVeiculo(v, { marcadores, planos, servicos, hoje }));
+  quadros = veiculos.map((v) => V.quadroVeiculo(v, { marcadores, planos, servicos, programas, hoje }));
   alertas = V.alertasVeiculos(quadros, hoje);
 }
 const quadroDe = (id) => quadros.find((q) => q.veiculo.id === id);
@@ -111,17 +114,21 @@ function renderGeral() {
   $("#geral-cards").innerHTML = qs.map((q) => {
     const v = q.veiculo;
     const leitura = q.atual ? [V.usaKm(v) && q.atual.km != null ? V.kmBR(q.atual.km) : "", V.usaHoras(v) && q.atual.horas != null ? V.horasBR(q.atual.horas) : ""].filter(Boolean).join(" · ") : "";
-    const top = q.preventivas.slice(0, 4);
+    const avulsas = q.preventivas.filter((p) => !p.programa).slice(0, Math.max(0, 4 - q.paradas.length));
+    const linhasPrev = [
+      ...q.paradas.map((pa) => `<li><span>${esc(pa.programa.nome)}<small>Próxima ${esc(pa.texto)}</small></span>${etiqueta(V.CLASSE_ESTADO[pa.estado], V.ROTULO_ESTADO[pa.estado])}</li>`),
+      ...avulsas.map((p) => `<li><span>${esc(p.plano.nome)}<small>${esc(p.texto)}</small></span>${etiqueta(V.CLASSE_ESTADO[p.estado], V.ROTULO_ESTADO[p.estado])}</li>`),
+    ];
     return `<article class="veic-card estado-${q.estado}">
       <header><div><h3>${esc(v.nome)}</h3><p>${esc([rotuloTipo(V.TIPOS_VEICULO, v.tipo), v.marca, v.modelo, v.ano].filter(Boolean).join(" · "))}${v.placa ? ` · <b>${esc(v.placa)}</b>` : ""}</p>${deQuem(v)}</div>
         ${etiqueta(V.CLASSE_MARCADOR[q.marcador.estado], V.ROTULO_MARCADOR[q.marcador.estado])}</header>
       <div class="veic-leitura"><strong>${leitura || "Sem leitura"}</strong><span>${q.atual ? `em ${V.dataBR(q.atual.data)}` : "lance a primeira leitura"}${q.uso.kmDia ? ` · ~${V.numBR(q.uso.kmDia * 30)} km/mês` : ""}${q.uso.horasDia ? ` · ~${V.numBR(q.uso.horasDia * 30, 1)} h/mês` : ""}</span></div>
-      ${top.length ? `<ul class="veic-prev">${top.map((p) => `<li><span>${esc(p.plano.nome)}<small>${esc(p.texto)}</small></span>${etiqueta(V.CLASSE_ESTADO[p.estado], V.ROTULO_ESTADO[p.estado])}</li>`).join("")}</ul>`
-        : '<p class="dica">Nenhuma preventiva cadastrada.</p>'}
+      ${linhasPrev.length ? `<ul class="veic-prev">${linhasPrev.join("")}</ul>`
+        : '<p class="dica">Nenhum plano de manutenção ou preventiva cadastrada.</p>'}
       <footer>
         <button class="btn btn-primary" type="button" data-leitura="${esc(v.id)}">Lançar leitura</button>
         <button class="btn btn-claro" type="button" data-servico-veiculo="${esc(v.id)}">Registrar serviço</button>
-        <button class="btn-link" type="button" data-plano-veiculo="${esc(v.id)}">Nova preventiva</button>
+        <button class="btn-link" type="button" data-programa-veiculo="${esc(v.id)}">Novo plano</button>
       </footer>
     </article>`;
   }).join("") || '<p class="vazio">Nenhum veículo ativo.</p>';
@@ -130,6 +137,7 @@ function renderGeral() {
   $("#geral-alertas").innerHTML = lista.length ? `<ul class="veic-alertas">${lista.map((a) => `<li class="veic-alerta g-${a.gravidade}">
       <div><b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p></div>
       ${a.tipo === "marcador" ? `<button class="btn btn-claro" type="button" data-leitura="${esc(a.veiculo.id)}">Lançar leitura</button>`
+        : a.tipo === "programa" ? `<span class="linha-acoes"><button class="btn btn-claro" type="button" data-baixa="${esc(a.planos.map((p) => p.id).join(","))}" data-baixa-programa="${esc(a.programa.id)}">Dar baixa (registrar serviço)</button></span>`
         : `<span class="linha-acoes"><button class="btn btn-claro" type="button" data-feita="${esc(a.plano.id)}">Registrar que foi feita</button></span>`}
     </li>`).join("")}</ul>` : '<p class="dica veic-ok">Tudo em dia: nenhuma preventiva vencida ou próxima e as leituras estão dentro dos 3 meses.</p>';
 }
@@ -139,27 +147,58 @@ const intervaloTexto = (p, v) => [p.intervalo_meses ? `${V.numBR(p.intervalo_mes
   V.usaKm(v) && p.intervalo_km ? V.kmBR(p.intervalo_km) : "", V.usaHoras(v) && p.intervalo_horas ? V.horasBR(p.intervalo_horas) : ""].filter(Boolean).join(" ou ");
 const marcoTexto = (x) => (x ? [x.data ? V.dataBR(x.data) : "", x.km != null ? V.kmBR(x.km) : "", x.horas != null ? V.horasBR(x.horas) : ""].filter(Boolean).join(" · ") : "");
 
+const acaoTexto = (p) => (p.acao ? V.ROTULO_ACAO[p.acao] || p.acao : "");
+const nomeAtividade = (p) => `${p.acao && p.acao !== "revisar" ? `${acaoTexto(p)} ` : ""}${p.nome}`.trim();
+const NCOL = 7;
+
+function linhaPreventiva(s, v) {
+  const p = s.plano;
+  if (s.inativa) return `<tr class="clicavel inativa" data-plano="${esc(p.id)}"><td>${esc(p.nome)}</td><td>${esc(acaoTexto(p) || "—")}</td><td>${esc(intervaloTexto(p, v))}</td><td colspan="2" class="dica">Desativada</td><td>${etiqueta("s-baixada", "Inativa")}</td><td></td></tr>`;
+  const prox = s.proxima;
+  const origem = !s.ultima ? "" : s.ultima.servico ? "pelo serviço registrado" : s.ultima.inicio ? "início do plano (ainda não feita)" : "informada no cadastro";
+  return `<tr class="clicavel" tabindex="0" data-plano="${esc(p.id)}">
+    <td><b>${esc(p.nome)}</b>${p.observacao ? `<br><small class="dica">${esc(p.observacao)}</small>` : ""}</td>
+    <td>${esc(acaoTexto(p) || "—")}</td>
+    <td>${esc(intervaloTexto(p, v))}${primeiraTexto(p, v) ? `<br><small class="dica">1ª vez: ${esc(primeiraTexto(p, v))}</small>` : ""}</td>
+    <td>${s.ultima ? `${esc(marcoTexto(s.ultima)) || "—"}<br><small class="dica">${origem}</small>` : '<span class="dica">—</span>'}</td>
+    <td>${esc(marcoTexto(prox)) || "—"}${s.previsao && !(prox.data === s.previsao) ? `<br><small class="dica">previsão: ${V.dataBR(s.previsao)}</small>` : ""}</td>
+    <td>${etiqueta(V.CLASSE_ESTADO[s.estado], V.ROTULO_ESTADO[s.estado], s.texto)}</td>
+    <td class="acao-cel"><button class="btn btn-claro" type="button" data-feita="${esc(p.id)}">Feita</button></td></tr>`;
+}
+const primeiraTexto = (p, v) => [p.primeira_meses ? `${V.numBR(p.primeira_meses, 1)} ${Number(p.primeira_meses) === 1 ? "mês" : "meses"}` : "",
+  V.usaKm(v) && p.primeira_km ? V.kmBR(p.primeira_km) : "", V.usaHoras(v) && p.primeira_horas ? V.horasBR(p.primeira_horas) : ""].filter(Boolean).join(" ou ");
+const contagemTexto = (g) => (g.contagem === "calendario" ? `calendário fixo desde ${[g.inicio_data ? V.dataBR(g.inicio_data) : "", g.inicio_km != null ? V.kmBR(g.inicio_km) : ""].filter(Boolean).join(" · ") || "o início"}` : "conta da última vez feita");
+
 function renderPreventivas() {
   const filtro = $("#filtro-prev").value;
-  const grupos = quadros.filter((q) => noFiltro(q.veiculo)).map((q) => {
-    const inativas = planos.filter((p) => p.veiculo_id === q.veiculo.id && p.ativo === false);
-    const linhas = [...q.preventivas.filter((p) => !filtro || p.estado === filtro), ...(filtro ? [] : inativas.map((p) => ({ plano: p, inativa: true })))];
-    if (!linhas.length) return "";
-    return `<tr class="veic-grupo"><th colspan="6">${esc(q.veiculo.nome)}${q.veiculo.ativo === false ? " (inativo)" : ""}</th></tr>` + linhas.map((s) => {
-      const p = s.plano;
-      if (s.inativa) return `<tr class="clicavel inativa" data-plano="${esc(p.id)}"><td>${esc(p.nome)}</td><td>${esc(intervaloTexto(p, q.veiculo))}</td><td colspan="2" class="dica">Desativada</td><td>${etiqueta("s-baixada", "Inativa")}</td><td></td></tr>`;
-      const prox = s.proxima;
-      return `<tr class="clicavel" tabindex="0" data-plano="${esc(p.id)}">
-        <td><b>${esc(p.nome)}</b>${p.observacao ? `<br><small class="dica">${esc(p.observacao)}</small>` : ""}</td>
-        <td>${esc(intervaloTexto(p, q.veiculo))}</td>
-        <td>${s.ultima ? `${esc(marcoTexto(s.ultima))}${s.ultima.servico ? '<br><small class="dica">pelo serviço registrado</small>' : '<br><small class="dica">informada no cadastro</small>'}` : '<span class="dica">—</span>'}</td>
-        <td>${esc(marcoTexto(prox)) || "—"}${s.previsao && !(prox.data === s.previsao) ? `<br><small class="dica">previsão: ${V.dataBR(s.previsao)}</small>` : ""}</td>
-        <td>${etiqueta(V.CLASSE_ESTADO[s.estado], V.ROTULO_ESTADO[s.estado], s.texto)}</td>
-        <td class="acao-cel"><button class="btn btn-claro" type="button" data-feita="${esc(p.id)}">Feita</button></td></tr>`;
-    }).join("");
+  const ordem = (a, b) => (a.plano.ordem ?? 999) - (b.plano.ordem ?? 999);
+  const html = quadros.filter((q) => noFiltro(q.veiculo)).map((q) => {
+    const v = q.veiculo;
+    const blocos = [];
+    for (const g of programas.filter((x) => x.veiculo_id === v.id)) {
+      const ativas = q.preventivas.filter((s) => s.programa && s.programa.id === g.id);
+      const inativas = planos.filter((p) => p.plano_manutencao_id === g.id && (p.ativo === false || g.ativo === false)).map((p) => ({ plano: p, inativa: true }));
+      const linhas = [...ativas.filter((s) => !filtro || s.estado === filtro), ...(filtro ? [] : inativas.sort(ordem))];
+      if (filtro && !linhas.length) continue;
+      const pa = q.paradas.find((x) => x.programa.id === g.id);
+      const ids = pa ? pa.itens.map((s) => s.plano.id) : [];
+      blocos.push(`<tr class="veic-plano-cab${g.ativo === false ? " inativa" : ""}"><td colspan="${NCOL}"><div class="veic-plano-linha">
+        <div><b>${esc(g.nome)}</b> <small class="dica">${g.tipo === "simples" ? "plano simples" : `${ativas.length + inativas.length} atividades`} · ${esc(contagemTexto(g))}${g.ativo === false ? " · desativado" : ""}</small>
+          ${pa && g.ativo !== false ? `<br><span class="veic-parada">Próxima ${esc(pa.texto)}${pa.semBase ? ` · ${pa.semBase} sem base` : ""}</span>` : ""}</div>
+        <span class="linha-acoes">${pa && pa.estado !== "sem" ? etiqueta(V.CLASSE_ESTADO[pa.estado], V.ROTULO_ESTADO[pa.estado]) : ""}
+          ${ids.length ? `<button class="btn btn-claro" type="button" data-baixa="${esc(ids.join(","))}" data-baixa-programa="${esc(g.id)}">Dar baixa</button>` : ""}
+          <button class="btn-link" type="button" data-programa="${esc(g.id)}">Editar plano</button></span></div></td></tr>`
+        + linhas.map((s) => linhaPreventiva(s, v)).join(""));
+    }
+    const avulsasInat = planos.filter((p) => p.veiculo_id === v.id && !p.plano_manutencao_id && p.ativo === false).map((p) => ({ plano: p, inativa: true }));
+    const avulsas = [...q.preventivas.filter((s) => !s.programa && (!filtro || s.estado === filtro)), ...(filtro ? [] : avulsasInat)];
+    if (avulsas.length) blocos.push((blocos.length ? `<tr class="veic-plano-cab"><td colspan="${NCOL}"><b>Preventivas avulsas</b> <small class="dica">fora de um plano</small></td></tr>` : "")
+      + avulsas.map((s) => linhaPreventiva(s, v)).join(""));
+    if (!blocos.length) return "";
+    return `<tr class="veic-grupo"><th colspan="${NCOL}">${esc(v.nome)}${v.ativo === false ? " (inativo)" : ""}</th></tr>` + blocos.join("");
   }).join("");
-  $("#tab-prev tbody").innerHTML = grupos;
-  $("#vazio-prev").hidden = !!grupos;
+  $("#tab-prev tbody").innerHTML = html;
+  $("#vazio-prev").hidden = !!html;
 }
 
 // ---------------------------------------------------------------- marcadores
@@ -204,7 +243,7 @@ function renderServicos() {
   $("#filtro-ano").innerHTML = `<option value="">Todos os anos</option>${opcoes(anos, anoAtual)}`;
   const lista = servicosFiltrados();
   $("#tab-serv tbody").innerHTML = lista.map((s) => {
-    const cumpridas = (s.planos || []).map((id) => (planos.find((p) => p.id === id) || {}).nome).filter(Boolean);
+    const cumpridas = (s.planos || []).map((id) => planos.find((p) => p.id === id)).filter(Boolean).map(nomeAtividade);
     const itens = (s.itens || []).map((i) => `${i.qtd && i.qtd !== 1 ? `${V.numBR(i.qtd, 2)}× ` : ""}${i.descricao}`);
     return `<tr class="clicavel" tabindex="0" data-servico="${esc(s.id)}">
       <td>${V.dataBR(s.data)}</td>
@@ -515,6 +554,8 @@ function abrirLeitura(veiculoId, leituraId = null) {
 }
 
 // ---------------------------------------------------------------- diálogo: preventiva
+const selPrograma = (veiculoId, atual) => `<option value="">Avulsa (fora de um plano)</option>${opcoes(programas.filter((g) => g.veiculo_id === veiculoId).map((g) => [g.id, g.nome]), atual || "")}`;
+
 function abrirPlano(id, veiculoId = null) {
   const existente = planos.find((p) => p.id === id);
   const p = existente ? { ...existente } : { veiculo_id: veiculoId || filtroVeiculo || (ativos()[0] || {}).id, ativo: true };
@@ -526,6 +567,8 @@ function abrirPlano(id, veiculoId = null) {
         <label class="c3">Veículo<select name="veiculo_id" required>${selVeiculo(p.veiculo_id)}</select></label>
         <label class="c3">O que fazer<input name="nome" value="${esc(p.nome)}" required maxlength="120" list="lista-sugestoes" placeholder="Ex.: Troca de óleo do motor e filtro"></label>
         <datalist id="lista-sugestoes">${V.SUGESTOES_PREVENTIVA.map((s) => `<option>${esc(s)}</option>`).join("")}</datalist>
+        <label class="c3">Plano de manutenção<select name="plano_manutencao_id">${selPrograma(p.veiculo_id, p.plano_manutencao_id)}</select></label>
+        <label class="c3">Ação<select name="acao"><option value="">—</option>${opcoes(V.ACOES, p.acao || "")}</select></label>
       </div>
       <fieldset class="bloco"><legend>A cada (vale o que vencer primeiro)</legend>
         <div class="campos">
@@ -533,6 +576,14 @@ function abrirPlano(id, veiculoId = null) {
           <label class="c2 campo-km">Quilômetros<input name="intervalo_km" inputmode="decimal" value="${esc(num1(p.intervalo_km))}" placeholder="ex.: 10000"></label>
           <label class="c2 campo-horas">Horas de uso<input name="intervalo_horas" inputmode="decimal" value="${esc(num1(p.intervalo_horas))}" placeholder="ex.: 250"></label>
         </div>
+      </fieldset>
+      <fieldset class="bloco"><legend>1ª vez, se for diferente do intervalo (ex.: óleo aos 1.000 km e depois a cada 6.000 km)</legend>
+        <div class="campos">
+          <label class="c2">Meses<input name="primeira_meses" inputmode="decimal" value="${esc(num1(p.primeira_meses))}"></label>
+          <label class="c2 campo-km">Quilômetros<input name="primeira_km" inputmode="decimal" value="${esc(num1(p.primeira_km))}"></label>
+          <label class="c2 campo-horas">Horas de uso<input name="primeira_horas" inputmode="decimal" value="${esc(num1(p.primeira_horas))}"></label>
+        </div>
+        <p class="dica">Conta a partir do início do plano de manutenção, enquanto ainda não houver uma baixa.</p>
       </fieldset>
       <fieldset class="bloco"><legend>Avisar com antecedência</legend>
         <div class="campos">
@@ -571,7 +622,7 @@ function abrirPlano(id, veiculoId = null) {
       ? `Já existe serviço registrado com esta preventiva (${V.dataBR(ult.data)}): ele é que vale como a última vez.`
       : "Informe a data e a leitura da última troca para o site calcular a próxima. Depois, cada serviço registrado com esta preventiva passa a valer.";
   };
-  form.veiculo_id.addEventListener("change", ajustar);
+  form.veiculo_id.addEventListener("change", () => { form.plano_manutencao_id.innerHTML = selPrograma(form.veiculo_id.value, ""); ajustar(); });
   ajustar();
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -580,6 +631,12 @@ function abrirPlano(id, veiculoId = null) {
     const dados = { ...p, veiculo_id: v.id, perfil_id: v.perfil_id, nome: String(f.get("nome") || "").trim(), observacao: String(f.get("observacao") || "").trim() || null,
       ativo: f.get("ativo") === "on", ultima_data: f.get("ultima_data") || null };
     for (const c of ["intervalo_meses", "intervalo_km", "intervalo_horas", "aviso_km", "aviso_horas", "ultima_km", "ultima_horas"]) dados[c] = numeroOuNull(f.get(c));
+    // Campos dos planos de manutenção: só vão ao banco quando usados (assim a preventiva avulsa salva mesmo antes do SQL deles)
+    const extras = { plano_manutencao_id: f.get("plano_manutencao_id") || null, acao: f.get("acao") || null,
+      primeira_meses: numeroOuNull(f.get("primeira_meses")), primeira_km: V.usaKm(v) ? numeroOuNull(f.get("primeira_km")) : null,
+      primeira_horas: V.usaHoras(v) ? numeroOuNull(f.get("primeira_horas")) : null };
+    for (const [c, val] of Object.entries(extras)) if (val != null || c in p) dados[c] = val;
+    if ([extras.primeira_meses, extras.primeira_km, extras.primeira_horas].some((x) => x != null && x <= 0)) return avisar("A 1ª vez precisa ser maior que zero.");
     dados.aviso_dias = numeroOuNull(f.get("aviso_dias")) == null ? null : Math.round(numeroOuNull(f.get("aviso_dias")));
     if (!V.usaKm(v)) dados.intervalo_km = dados.aviso_km = dados.ultima_km = null;
     if (!V.usaHoras(v)) dados.intervalo_horas = dados.aviso_horas = dados.ultima_horas = null;
@@ -610,6 +667,180 @@ function abrirPlano(id, veiculoId = null) {
   dlg.showModal();
 }
 
+// ---------------------------------------------------------------- diálogo: plano de manutenção (simples ou detalhado)
+function linhaAtividade(a = {}) {
+  const c = (nome, val, ph = "") => `<input name="${nome}" inputmode="decimal" value="${esc(num1(val))}" placeholder="${ph}" aria-label="${nome}">`;
+  return `<tr class="veic-ativ" data-id="${esc(a.id || "")}">
+    <td><input name="a_nome" value="${esc(a.nome)}" maxlength="120" placeholder="Ex.: Óleo do motor" aria-label="Atividade" list="lista-sugestoes-prog"></td>
+    <td><select name="a_acao" aria-label="Ação"><option value="">—</option>${opcoes(V.ACOES.map(([k, r]) => [k, r.split(" / ")[0]]), a.acao || "")}</select></td>
+    <td>${c("a_meses", a.intervalo_meses, "meses")}</td><td class="campo-km">${c("a_km", a.intervalo_km, "km")}</td><td class="campo-horas">${c("a_horas", a.intervalo_horas, "horas")}</td>
+    <td class="veic-prim">${c("a_pmeses", a.primeira_meses, "meses")}</td><td class="veic-prim campo-km">${c("a_pkm", a.primeira_km, "km")}</td><td class="veic-prim campo-horas">${c("a_phoras", a.primeira_horas, "horas")}</td>
+    <td><button class="btn-link perigo" type="button" data-tirar-ativ aria-label="Tirar">✕</button></td></tr>`;
+}
+
+function abrirPrograma(id, veiculoId = null) {
+  const existente = programas.find((g) => g.id === id);
+  const vid0 = (existente && existente.veiculo_id) || veiculoId || filtroVeiculo || (ativos()[0] || {}).id;
+  const g = existente ? { ...existente } : { veiculo_id: vid0, tipo: "detalhado", contagem: "ultima", ativo: true,
+    inicio_data: (veiculoDe(vid0) || {}).aquisicao || null };
+  const itens = existente ? planos.filter((p) => p.plano_manutencao_id === g.id).sort((a, b) => (a.ordem ?? 999) - (b.ordem ?? 999)) : [{}];
+  const outros = veiculos.filter((v) => v.ativo !== false && v.id !== g.veiculo_id);
+  const dlg = $("#dlg-programa");
+  dlg.innerHTML = `<form id="form-programa">
+    <div class="dlg-cab"><h2 id="titulo-programa">${existente ? esc(g.nome) : "Novo plano de manutenção"}</h2><button class="btn-link" data-fechar type="button">Fechar</button></div>
+    <div class="dlg-corpo">
+      ${existente ? "" : `<div class="campos"><label class="c6">Começar de um modelo (opcional)<select name="modelo"><option value="">Em branco</option>${opcoes(V.MODELOS_PLANO.map((m) => [m.id, m.nome]), "")}</select></label></div>`}
+      <div class="campos">
+        <label class="c2">Veículo<select name="veiculo_id" required${existente ? " disabled" : ""}>${selVeiculo(g.veiculo_id)}</select></label>
+        <label class="c4">Nome do plano<input name="nome" value="${esc(g.nome)}" required maxlength="120" placeholder="Ex.: Plano do manual, Manutenção preventiva 5.000 km"></label>
+        <label class="c3">Tipo<select name="tipo">${opcoes(V.TIPOS_PLANO, g.tipo)}</select></label>
+        <label class="c3">Como contar o próximo<select name="contagem">${opcoes(V.CONTAGENS, g.contagem)}</select></label>
+      </div>
+      <fieldset class="bloco"><legend>Início da contagem (entrega do veículo ou quando o plano começou)</legend>
+        <div class="campos">
+          <label class="c2">Data<input type="date" name="inicio_data" value="${esc(g.inicio_data)}"></label>
+          <label class="c2 campo-km">Km<input name="inicio_km" inputmode="decimal" value="${esc(num1(g.inicio_km))}" placeholder="ex.: 0"></label>
+          <label class="c2 campo-horas">Horas<input name="inicio_horas" inputmode="decimal" value="${esc(num1(g.inicio_horas))}" placeholder="ex.: 0"></label>
+        </div>
+        <p class="dica">Vale para a atividade que ainda não teve baixa: a 1ª vez conta daqui. No calendário fixo, as próximas datas e marcas também (ex.: revisões aos 1.000 km ou 6 meses e depois a cada 6.000 km ou 6 meses da entrega).</p>
+      </fieldset>
+      <fieldset class="bloco"><legend id="leg-ativ">Atividades</legend>
+        <div class="tabela-wrap"><table class="tabela veic-ativs">
+          <thead><tr><th rowspan="2">Atividade</th><th rowspan="2">Ação</th><th colspan="3" class="veic-cab-a">A cada (o que vencer primeiro)</th><th colspan="3" class="veic-prim veic-cab-p">1ª vez, se diferente</th><th rowspan="2"></th></tr>
+          <tr><th>Meses</th><th class="campo-km">Km</th><th class="campo-horas">Horas</th><th class="veic-prim">Meses</th><th class="veic-prim campo-km">Km</th><th class="veic-prim campo-horas">Horas</th></tr></thead>
+          <tbody id="ativs">${itens.map(linhaAtividade).join("")}</tbody></table></div>
+        <datalist id="lista-sugestoes-prog">${V.SUGESTOES_PREVENTIVA.map((x) => `<option>${esc(x)}</option>`).join("")}</datalist>
+        <button class="btn btn-claro" type="button" id="btn-ativ">Adicionar atividade</button>
+        <p class="dica" id="dica-ativ"></p>
+      </fieldset>
+      <div class="campos veic-mt">
+        <label class="c6">Fonte (manual, página, oficina)<input name="fonte" value="${esc(g.fonte)}" maxlength="300"></label>
+        <label class="c6">Observações (o que verificar antes de pilotar, uso severo...)<textarea name="observacao" rows="2" maxlength="2000">${esc(g.observacao)}</textarea></label>
+        <label class="c6 veic-check"><input type="checkbox" name="ativo"${g.ativo !== false ? " checked" : ""}> Ativo (desmarque para parar os avisos sem perder o histórico)</label>
+      </div>
+      ${existente && outros.length ? `<fieldset class="bloco"><legend>Copiar este plano para outro veículo</legend>
+        <div class="campos"><label class="c3">Veículo<select name="copiar_para">${opcoes(outros.map((v) => [v.id, v.nome]), "")}</select></label>
+        <span class="c3 veic-alinhar"><button class="btn btn-claro" type="button" id="btn-copiar-prog">Copiar</button></span></div>
+        <p class="dica">Copia as atividades e os intervalos, sem as baixas.</p></fieldset>` : ""}
+    </div>
+    <div class="dlg-rodape">
+      ${existente ? '<button class="btn btn-perigo esquerda" type="button" id="btn-excluir-prog">Excluir</button>' : ""}
+      <button class="btn btn-claro" type="button" data-fechar>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Salvar</button>
+    </div>
+  </form>`;
+  const form = $("#form-programa", dlg);
+  const veic = () => veiculoDe(form.veiculo_id.value);
+  const ajustar = () => {
+    const v = veic(), simples = form.tipo.value === "simples";
+    $$(".campo-km", form).forEach((x) => (x.hidden = !V.usaKm(v)));
+    $$(".campo-horas", form).forEach((x) => (x.hidden = !V.usaHoras(v)));
+    $(".veic-cab-a", form).colSpan = 1 + (V.usaKm(v) ? 1 : 0) + (V.usaHoras(v) ? 1 : 0);
+    $(".veic-cab-p", form).colSpan = 1 + (V.usaKm(v) ? 1 : 0) + (V.usaHoras(v) ? 1 : 0);
+    const n = $$("#ativs tr", form).length;
+    $("#btn-ativ", form).hidden = simples && n >= 1;
+    $("#leg-ativ", form).textContent = simples ? "O item do plano (dá baixa nele a cada vez)" : `Atividades (${n})`;
+    $("#dica-ativ", form).textContent = simples ? "Plano simples: um item só, ex.: Manutenção preventiva 5.000 km, a cada 5.000 km ou 6 meses."
+      : "Uma linha por atividade: o que fazer, a ação e a cada quanto. Vale o que vencer primeiro (meses, km ou horas).";
+  };
+  form.addEventListener("change", (e) => {
+    if (e.target.name === "tipo" || e.target.name === "veiculo_id") ajustar();
+    if (e.target.name === "modelo" && e.target.value) {
+      const m = V.MODELOS_PLANO.find((x) => x.id === e.target.value);
+      form.nome.value = m.nome;
+      form.tipo.value = m.tipo;
+      form.contagem.value = m.contagem;
+      form.fonte.value = m.fonte || "";
+      form.observacao.value = m.observacao || "";
+      if (m.contagem === "calendario" && !form.inicio_km.value && V.usaKm(veic())) form.inicio_km.value = "0";
+      $("#ativs", form).innerHTML = m.itens.map(linhaAtividade).join("");
+      ajustar();
+    }
+  });
+  $("#btn-ativ", form).addEventListener("click", () => { $("#ativs", form).insertAdjacentHTML("beforeend", linhaAtividade()); $("#ativs tr:last-child input", form).focus(); ajustar(); });
+  form.addEventListener("click", (e) => { if (e.target.closest("[data-tirar-ativ]")) { e.target.closest("tr").remove(); ajustar(); } });
+  ajustar();
+
+  const lerAtividades = (v) => $$("#ativs tr", form).map((tr, i) => {
+    const val = (n) => tr.querySelector(`[name=${n}]`).value;
+    const a = { id: tr.dataset.id || null, ordem: i, nome: val("a_nome").trim().slice(0, 120), acao: val("a_acao") || null,
+      intervalo_meses: numeroOuNull(val("a_meses")), intervalo_km: V.usaKm(v) ? numeroOuNull(val("a_km")) : null, intervalo_horas: V.usaHoras(v) ? numeroOuNull(val("a_horas")) : null,
+      primeira_meses: numeroOuNull(val("a_pmeses")), primeira_km: V.usaKm(v) ? numeroOuNull(val("a_pkm")) : null, primeira_horas: V.usaHoras(v) ? numeroOuNull(val("a_phoras")) : null };
+    return a;
+  }).filter((a) => a.nome || a.intervalo_meses || a.intervalo_km || a.intervalo_horas);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const v = veic();
+    const dados = { ...g, veiculo_id: v.id, perfil_id: v.perfil_id, nome: String(f.get("nome") || "").trim(), tipo: f.get("tipo"), contagem: f.get("contagem"),
+      inicio_data: f.get("inicio_data") || null, inicio_km: V.usaKm(v) ? numeroOuNull(f.get("inicio_km")) : null,
+      inicio_horas: V.usaHoras(v) ? numeroOuNull(f.get("inicio_horas")) : null, fonte: String(f.get("fonte") || "").trim() || null,
+      observacao: String(f.get("observacao") || "").trim() || null, ativo: f.get("ativo") === "on" };
+    const ativs = lerAtividades(v);
+    if (!dados.nome) return avisar("Informe o nome do plano.");
+    if (!ativs.length) return avisar("Inclua pelo menos uma atividade.");
+    if (dados.tipo === "simples" && ativs.length > 1) return avisar("O plano simples tem um item só. Mude para Detalhado ou tire as linhas a mais.");
+    if (dados.tipo === "simples" && !ativs[0].nome) ativs[0].nome = dados.nome;
+    const ruim = ativs.find((a) => !a.nome || (!a.intervalo_meses && !a.intervalo_km && !a.intervalo_horas));
+    if (ruim) return avisar(`${ruim.nome || "Atividade sem nome"}: informe o nome e pelo menos um intervalo (meses, km ou horas).`);
+    if (ativs.some((a) => [a.intervalo_meses, a.intervalo_km, a.intervalo_horas, a.primeira_meses, a.primeira_km, a.primeira_horas].some((x) => x != null && x <= 0)))
+      return avisar("Os intervalos precisam ser maiores que zero.");
+    if (dados.contagem === "calendario" && !dados.inicio_data && dados.inicio_km == null && dados.inicio_horas == null)
+      return avisar("No calendário fixo, informe o início da contagem (data e/ou km da entrega).");
+    const tirar = itens.filter((p) => p.id && !ativs.some((a) => a.id === p.id));
+    if (tirar.length && !confirm(`Excluir ${tirar.length === 1 ? "a atividade" : `as ${tirar.length} atividades`} ${tirar.map((p) => p.nome).join(", ")}? As baixas já registradas continuam no histórico dos serviços.`)) return;
+    try {
+      const salvo = await col("veiculos_planos_manutencao").salvar(dados);
+      for (const a of ativs) {
+        const antes = a.id ? planos.find((p) => p.id === a.id) || {} : { ativo: true };
+        const { id: _, ...resto } = a;
+        await col("veiculos_planos").salvar({ ...antes, ...resto, ...(a.id ? { id: a.id } : {}), veiculo_id: v.id, perfil_id: v.perfil_id, plano_manutencao_id: salvo.id });
+      }
+      for (const p of tirar) await col("veiculos_planos").remover(p.id);
+      avisar("Plano de manutenção salvo.");
+      dlg.close();
+      await recarregar();
+    } catch (err) {
+      avisar("Não foi possível salvar: " + err.message);
+    }
+  });
+  $("#btn-excluir-prog", form)?.addEventListener("click", async () => {
+    if (!confirm(`Excluir o plano ${g.nome} e as ${itens.length} atividades dele? Os serviços já registrados continuam no histórico. Para só parar os avisos, desmarque "Ativo".`)) return;
+    try {
+      for (const p of itens) await col("veiculos_planos").remover(p.id);
+      await col("veiculos_planos_manutencao").remover(g.id);
+      dlg.close();
+      avisar("Plano excluído.");
+      await recarregar();
+    } catch (err) {
+      avisar("Não foi possível excluir: " + err.message);
+    }
+  });
+  $("#btn-copiar-prog", form)?.addEventListener("click", async () => {
+    const destino = veiculoDe(form.copiar_para.value);
+    if (!destino || !confirm(`Copiar o plano ${g.nome} para ${destino.nome}?`)) return;
+    try {
+      const { id: _i, criado_em: _c, atualizado_em: _a, ...base } = g;
+      const novo = await col("veiculos_planos_manutencao").salvar({ ...base, veiculo_id: destino.id, perfil_id: destino.perfil_id,
+        inicio_data: destino.aquisicao || null, inicio_km: null, inicio_horas: null });
+      for (const p of itens) {
+        if (!p.intervalo_meses && !(V.usaKm(destino) && p.intervalo_km) && !(V.usaHoras(destino) && p.intervalo_horas)) continue;
+        await col("veiculos_planos").salvar({ veiculo_id: destino.id, perfil_id: destino.perfil_id, plano_manutencao_id: novo.id, nome: p.nome, acao: p.acao,
+          ordem: p.ordem, observacao: p.observacao, ativo: p.ativo !== false, aviso_dias: p.aviso_dias, aviso_km: p.aviso_km, aviso_horas: p.aviso_horas,
+          intervalo_meses: p.intervalo_meses, intervalo_km: V.usaKm(destino) ? p.intervalo_km : null, intervalo_horas: V.usaHoras(destino) ? p.intervalo_horas : null,
+          primeira_meses: p.primeira_meses, primeira_km: V.usaKm(destino) ? p.primeira_km : null, primeira_horas: V.usaHoras(destino) ? p.primeira_horas : null });
+      }
+      dlg.close();
+      avisar(`Plano copiado para ${destino.nome}. Confira o início da contagem.`);
+      await recarregar();
+    } catch (err) {
+      avisar("Não foi possível copiar: " + err.message);
+    }
+  });
+  dlg.showModal();
+}
+
 // ---------------------------------------------------------------- diálogo: serviço, troca de peça ou despesa
 function linhaItem(i = {}) {
   return `<div class="veic-item"><input name="item_desc" value="${esc(i.descricao)}" maxlength="120" placeholder="Peça ou serviço (ex.: Filtro de óleo)" aria-label="Peça ou serviço">
@@ -618,13 +849,17 @@ function linhaItem(i = {}) {
     <button class="btn-link perigo" type="button" data-tirar-item aria-label="Tirar">✕</button></div>`;
 }
 
-function abrirServico(id, { veiculoId = null, planoId = null, despesa = false } = {}) {
+// planoIds + programaId: "Dar baixa" num plano de manutenção (já vem com as atividades da próxima parada marcadas)
+function abrirServico(id, { veiculoId = null, planoId = null, planoIds = null, programaId = null, despesa = false } = {}) {
   const existente = servicos.find((s) => s.id === id);
   const plano = planoId && planos.find((p) => p.id === planoId);
-  const vid = (existente && existente.veiculo_id) || (plano && plano.veiculo_id) || veiculoId || filtroVeiculo || (ativos()[0] || {}).id;
+  const marcar = planoIds ? planos.filter((p) => planoIds.includes(p.id)) : plano ? [plano] : [];
+  const programa = programaId ? programas.find((g) => g.id === programaId) : null;
+  const vid = (existente && existente.veiculo_id) || (marcar[0] && marcar[0].veiculo_id) || veiculoId || filtroVeiculo || (ativos()[0] || {}).id;
   const q0 = quadroDe(vid);
-  const s = existente ? { ...existente } : { veiculo_id: vid, data: hoje, tipo: despesa ? "despesa" : plano ? "preventiva" : "preventiva", planos: plano ? [plano.id] : [], itens: [],
-    descricao: plano ? plano.nome : "", km: q0 && q0.atual && q0.atual.data === hoje ? q0.atual.km : null, horas: q0 && q0.atual && q0.atual.data === hoje ? q0.atual.horas : null };
+  const descricao = programa ? (programa.tipo === "simples" && marcar.length === 1 ? marcar[0].nome : programa.nome) : marcar.length === 1 ? marcar[0].nome : "";
+  const s = existente ? { ...existente } : { veiculo_id: vid, data: hoje, tipo: despesa ? "despesa" : "preventiva", planos: marcar.map((p) => p.id), itens: [],
+    descricao, km: q0 && q0.atual && q0.atual.data === hoje ? q0.atual.km : null, horas: q0 && q0.atual && q0.atual.data === hoje ? q0.atual.horas : null };
   const docs = existente ? anexos.filter((a) => a.servico_id === s.id) : [];
   const financas = pode(perfil, "financas") && !!armazem.financas;
   const dlg = $("#dlg-servico");
@@ -683,11 +918,23 @@ function abrirServico(id, { veiculoId = null, planoId = null, despesa = false } 
       $(".fin-campos", form).hidden = !form.fin_lancar.checked;
       $(".fin-parcelas", form).hidden = form.fin_forma.value !== "cartao";
     }
-    const doVeiculo = planos.filter((p) => p.veiculo_id === v.id && (p.ativo !== false || marcados.has(p.id)));
-    $("#planos-opcoes", form).innerHTML = doVeiculo.length ? `<div class="opcoes veic-opcoes">${doVeiculo.map((p) => {
-      const st = (quadroDe(v.id).preventivas.find((x) => x.plano.id === p.id) || {}).estado;
-      return `<label><input type="checkbox" name="planos" value="${esc(p.id)}"${marcados.has(p.id) ? " checked" : ""}> ${esc(p.nome)}${st && st !== "ok" ? ` ${etiqueta(V.CLASSE_ESTADO[st], V.ROTULO_ESTADO[st])}` : ""}</label>`;
-    }).join("")}</div>` : '<p class="dica">Este veículo ainda não tem preventivas cadastradas.</p>';
+    const q = quadroDe(v.id);
+    const doVeiculo = planos.filter((p) => p.veiculo_id === v.id && (p.ativo !== false || marcados.has(p.id)))
+      .sort((a, b) => (a.ordem ?? 999) - (b.ordem ?? 999));
+    const caixa = (p) => {
+      const st = (q.preventivas.find((x) => x.plano.id === p.id) || {}).estado;
+      return `<label><input type="checkbox" name="planos" value="${esc(p.id)}"${marcados.has(p.id) ? " checked" : ""}> ${esc(nomeAtividade(p))}${st && st !== "ok" ? ` ${etiqueta(V.CLASSE_ESTADO[st], V.ROTULO_ESTADO[st])}` : ""}</label>`;
+    };
+    const grupos = [...programas.filter((g) => g.veiculo_id === v.id).map((g) => [g, doVeiculo.filter((p) => p.plano_manutencao_id === g.id)]),
+      [null, doVeiculo.filter((p) => !p.plano_manutencao_id || !programas.some((g) => g.id === p.plano_manutencao_id))]].filter(([, l]) => l.length);
+    $("#planos-opcoes", form).innerHTML = grupos.length ? grupos.map(([g, lista]) => {
+      const pa = g && q.paradas.find((x) => x.programa.id === g.id);
+      return `<div class="veic-grupo-prev">${grupos.length > 1 || g ? `<p><b>${esc(g ? g.nome : "Preventivas avulsas")}</b>${g && lista.length > 1 ? ` <span class="linha-acoes">
+        ${pa && pa.itens.length ? `<button class="btn-link" type="button" data-marcar="${esc(pa.itens.map((x) => x.plano.id).join(","))}">Marcar as da próxima parada</button>` : ""}
+        <button class="btn-link" type="button" data-marcar="${esc(lista.map((p) => p.id).join(","))}">Marcar todas</button>
+        <button class="btn-link" type="button" data-desmarcar="${esc(lista.map((p) => p.id).join(","))}">Desmarcar</button></span>` : ""}</p>` : ""}
+        <div class="opcoes veic-opcoes">${lista.map(caixa).join("")}</div></div>`;
+    }).join("") : '<p class="dica">Este veículo ainda não tem plano de manutenção nem preventivas cadastradas.</p>';
   };
   const somar = () => {
     const vals = $$(".veic-item", form).map((l) => numeroOuNull(l.querySelector("[name=item_valor]").value)).filter((x) => x != null);
@@ -701,7 +948,15 @@ function abrirServico(id, { veiculoId = null, planoId = null, despesa = false } 
   });
   form.addEventListener("input", (e) => { if (e.target.name === "item_valor" || e.target.name === "valor") somar(); });
   $("#btn-item", form).addEventListener("click", () => { $("#itens", form).insertAdjacentHTML("beforeend", linhaItem()); $("#itens .veic-item:last-child input", form).focus(); });
-  form.addEventListener("click", (e) => { if (e.target.closest("[data-tirar-item]")) { e.target.closest(".veic-item").remove(); somar(); } });
+  form.addEventListener("click", (e) => {
+    if (e.target.closest("[data-tirar-item]")) { e.target.closest(".veic-item").remove(); somar(); }
+    const m = e.target.closest("[data-marcar], [data-desmarcar]");
+    if (m) {
+      const ids = (m.dataset.marcar || m.dataset.desmarcar).split(",");
+      for (const x of ids) m.dataset.marcar ? marcados.add(x) : marcados.delete(x);
+      ajustar();
+    }
+  });
   ajustar();
   somar();
   form.addEventListener("submit", async (e) => {
@@ -769,7 +1024,7 @@ function abrirServico(id, { veiculoId = null, planoId = null, despesa = false } 
 function csvServicos(lista, nome) {
   baixarCsv(nome, ["Data", "Veículo", "Tipo", "Categoria", "Descrição", "Km", "Horas", "Valor", "Oficina / loja", "Nota fiscal", "Preventivas feitas", "Peças e serviços", "Observações"],
     lista.map((s) => [V.dataBR(s.data), nomeVeiculo(s.veiculo_id), rotuloTipo(V.TIPOS_SERVICO, s.tipo), V.categoriaDe(s), s.descricao, s.km, s.horas,
-      s.valor == null ? null : Number(s.valor), s.fornecedor, s.nota, (s.planos || []).map((id) => (planos.find((p) => p.id === id) || {}).nome).filter(Boolean).join(", "),
+      s.valor == null ? null : Number(s.valor), s.fornecedor, s.nota, (s.planos || []).map((id) => planos.find((p) => p.id === id)).filter(Boolean).map(nomeAtividade).join(", "),
       (s.itens || []).map((i) => `${i.descricao}${i.valor != null ? ` (${moeda(i.valor)})` : ""}`).join("; "), s.observacao]));
 }
 
@@ -796,6 +1051,7 @@ async function iniciar() {
   $("#btn-despesa").addEventListener("click", () => abrirServico(null, { despesa: true }));
   $("#btn-despesa-2").addEventListener("click", () => abrirServico(null, { despesa: true }));
   $("#btn-plano").addEventListener("click", () => abrirPlano(null));
+  $("#btn-programa").addEventListener("click", () => abrirPrograma(null));
   $("#filtro-prev").addEventListener("change", renderPreventivas);
   for (const id of ["#busca-serv", "#filtro-tipo", "#filtro-ano"]) $(id).addEventListener(id === "#busca-serv" ? "input" : "change", renderServicos);
   $("#periodo").addEventListener("change", renderDespesas);
@@ -820,6 +1076,9 @@ async function iniciar() {
     if ((x = el("[data-ir]"))) return irPara(x.dataset.ir);
     if ((x = el("[data-leitura]"))) return abrirLeitura(x.dataset.leitura);
     if ((x = el("[data-editar-leitura]"))) return abrirLeitura(null, x.dataset.editarLeitura);
+    if ((x = el("[data-baixa]"))) return abrirServico(null, { planoIds: x.dataset.baixa.split(","), programaId: x.dataset.baixaPrograma || null });
+    if ((x = el("[data-programa]"))) return abrirPrograma(x.dataset.programa);
+    if ((x = el("[data-programa-veiculo]"))) return abrirPrograma(null, x.dataset.programaVeiculo);
     if ((x = el("[data-feita]"))) return abrirServico(null, { planoId: x.dataset.feita });
     if ((x = el("[data-servico-veiculo]"))) return abrirServico(null, { veiculoId: x.dataset.servicoVeiculo });
     if ((x = el("[data-plano-veiculo]"))) return abrirPlano(null, x.dataset.planoVeiculo);
