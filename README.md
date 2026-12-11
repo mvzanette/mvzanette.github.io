@@ -386,6 +386,18 @@ altera o cadastro.
 - **Manutenção preventiva:** cada preventiva tem intervalo em meses, km e/ou horas e vence pelo que chegar primeiro. A última
   vez vem do último serviço registrado com ela (antes disso, da data/km/horas informados no cadastro). Antecedência do aviso
   configurável (padrão: 30 dias, 2.000 km ou metade do intervalo se ele for menor, e 10% do intervalo em horas). Com o ritmo de uso, o site também prevê a data da próxima.
+- **Planos de manutenção** (aba de mesmo nome): cada plano reúne atividades de um veículo. **Simples** = um item só (ex.:
+  "Manutenção preventiva 5.000 km", a cada 5.000 km ou 6 meses); **detalhado** = uma linha por atividade, com a ação
+  (inspecionar, trocar, limpar, ajustar, lubrificar, completar, revisão), o intervalo (meses, km, horas: vale o que vencer
+  primeiro) e, se diferente, a 1ª vez (ex.: óleo aos 1.000 km e depois a cada 6.000 km). Cada atividade é uma preventiva
+  (`veiculos_planos.plano_manutencao_id`); a preventiva solta continua existindo como "avulsa". Contagem: **a partir da última
+  vez feita** ou **calendário fixo desde o início** (data/km da entrega; as próximas marcas são início + 1ª vez + k × intervalo,
+  como as revisões de concessionária; feita até 25% do intervalo antes da marca, no máximo 45 dias/1.000 km/25 h, vale para ela).
+  O plano mostra a **próxima parada** (o que vence primeiro e o que vence junto, até 30 dias ou 1.000 km depois) e o botão
+  **Dar baixa**, que abre o registro do serviço com essas atividades marcadas; ao salvar, cada uma ganha o próximo vencimento.
+  Modelos prontos em `MODELOS_PLANO` (`area/veiculos-regras.js`): o plano do manual da Honda Elite 125 2025+ (tabela p. 47–49),
+  a revisão periódica dessa moto (simples), "Manutenção preventiva 5.000 km" e um exemplo detalhado. Dá para copiar um plano
+  para outro veículo. Avisos e e-mail: as atividades de um plano saem num aviso só por plano, com a lista do que fazer.
 - **Marcadores:** leituras de hodômetro (km) e horímetro (horas). Pelo menos uma a cada 3 meses: aos 75 dias o site pede a
   leitura, depois de 90 vira aviso vencido. Os km/horas anotados nos serviços também contam como leitura.
 - **Serviços e peças:** preventiva, corretiva e troca de peça, com peças e valores, oficina, nº da nota, preventivas cumpridas e
@@ -397,8 +409,8 @@ altera o cadastro.
   `.github/workflows/alertas-veiculos.yml` (7h30, Gmail, mesmos secrets dos avisos de ART). Um e-mail por pessoa, só quando
   surge aviso novo; o que está vencido volta uma vez por semana. As contas ficam em `area/veiculos-regras.js` (as mesmas na
   tela e no e-mail). Teste sem banco: `node ferramentas/alertas-veiculos.mjs --teste`.
-- Banco: tabelas `veiculos`, `veiculos_marcadores`, `veiculos_planos`, `veiculos_servicos`, `veiculos_anexos` e
-  `veiculos_avisos` (no fim de `supabase/schema.sql`).
+- Banco: tabelas `veiculos`, `veiculos_marcadores`, `veiculos_planos`, `veiculos_planos_manutencao`, `veiculos_servicos`,
+  `veiculos_anexos` e `veiculos_avisos` (no fim de `supabase/schema.sql`).
 
 ## Projetos e Arquivos
 

@@ -2021,6 +2021,59 @@ create policy "notas dos veiculos - apagar" on storage.objects
   for delete to authenticated
   using (bucket_id = 'veiculos' and public.veiculo_visivel_pasta((storage.foldername(name))[1]));
 
+-- Planos de manutenção dos veículos: um conjunto de atividades (detalhado, ex.: a tabela do manual) ou um item só
+-- (simples, ex.: "Manutenção preventiva 5.000 km"). Cada atividade é uma preventiva (veiculos_planos) com ação
+-- (inspecionar, trocar, limpar...), intervalo e, se diferente, a 1ª vez. contagem: 'ultima' (o próximo conta da última vez
+-- feita) ou 'calendario' (marcas fixas desde o início: inicio + 1ª vez + k × intervalo, como as revisões de concessionária).
+-- inicio_*: quando o veículo começou a contar (entrega/0 km); vale para a atividade que ainda não tem nenhuma baixa.
+create table if not exists public.veiculos_planos_manutencao (
+  id            uuid primary key default gen_random_uuid(),
+  perfil_id     uuid not null references public.perfis (id) on delete cascade,
+  veiculo_id    uuid not null references public.veiculos (id) on delete cascade,
+  nome          text not null check (char_length(nome) between 1 and 120),
+  tipo          text not null default 'detalhado' check (tipo in ('simples', 'detalhado')),
+  contagem      text not null default 'ultima' check (contagem in ('ultima', 'calendario')),
+  inicio_data   date,
+  inicio_km     numeric(12, 1) check (inicio_km >= 0),
+  inicio_horas  numeric(12, 1) check (inicio_horas >= 0),
+  fonte         text check (char_length(fonte) <= 300),
+  observacao    text check (char_length(observacao) <= 2000),
+  ativo         boolean not null default true,
+  criado_em     timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+create index if not exists veiculos_planos_manutencao_veiculo_idx on public.veiculos_planos_manutencao (veiculo_id);
+
+alter table public.veiculos_planos add column if not exists plano_manutencao_id uuid
+  references public.veiculos_planos_manutencao (id) on delete cascade;
+alter table public.veiculos_planos add column if not exists acao text;
+alter table public.veiculos_planos add column if not exists primeira_meses numeric(6, 1);
+alter table public.veiculos_planos add column if not exists primeira_km numeric(12, 1);
+alter table public.veiculos_planos add column if not exists primeira_horas numeric(12, 1);
+alter table public.veiculos_planos add column if not exists ordem integer;
+alter table public.veiculos_planos drop constraint if exists veiculos_planos_acao_check;
+alter table public.veiculos_planos add constraint veiculos_planos_acao_check
+  check (acao is null or acao in ('inspecionar', 'trocar', 'limpar', 'ajustar', 'lubrificar', 'completar', 'revisar', 'outro'));
+alter table public.veiculos_planos drop constraint if exists veiculos_planos_primeira_check;
+alter table public.veiculos_planos add constraint veiculos_planos_primeira_check
+  check ((primeira_meses is null or primeira_meses > 0) and (primeira_km is null or primeira_km > 0) and (primeira_horas is null or primeira_horas > 0));
+create index if not exists veiculos_planos_plano_manutencao_idx on public.veiculos_planos (plano_manutencao_id);
+
+drop trigger if exists veiculos_planos_manutencao_atualizado_em on public.veiculos_planos_manutencao;
+create trigger veiculos_planos_manutencao_atualizado_em before update on public.veiculos_planos_manutencao
+  for each row execute function public.tocar_atualizado_em();
+drop trigger if exists veiculos_planos_manutencao_dono on public.veiculos_planos_manutencao;
+create trigger veiculos_planos_manutencao_dono before insert or update on public.veiculos_planos_manutencao
+  for each row execute function public.veiculos_mesmo_dono();
+
+alter table public.veiculos_planos_manutencao enable row level security;
+revoke all on public.veiculos_planos_manutencao from anon;
+grant select, insert, update, delete on public.veiculos_planos_manutencao to authenticated, service_role;
+revoke truncate, trigger, references on public.veiculos_planos_manutencao from authenticated;
+drop policy if exists "planos de manutencao de quem ve o veiculo" on public.veiculos_planos_manutencao;
+create policy "planos de manutencao de quem ve o veiculo" on public.veiculos_planos_manutencao
+  for all to authenticated using (public.veiculo_visivel(veiculo_id)) with check (public.veiculo_visivel(veiculo_id));
+
 -- ---------------------------------------------------------------------------------------------------------------
 -- Bancos conectados (Open Finance pelo Meu Pluggy, uso pessoal e gratuito). A pessoa conecta os bancos no Meu Pluggy,
 -- autoriza o aplicativo dela no painel do Pluggy e cadastra aqui o código de cada conexão (item_id). Uma rotina do

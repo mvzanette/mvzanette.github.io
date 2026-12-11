@@ -57,8 +57,15 @@ TABELAS.veiculos = {
 TABELAS.veiculos_marcadores = { colunas: ["id", "perfil_id", "veiculo_id", "data", "km", "horas", "observacao"], numeros: ["km", "horas"] };
 TABELAS.veiculos_planos = {
   colunas: ["id", "perfil_id", "veiculo_id", "nome", "intervalo_meses", "intervalo_km", "intervalo_horas", "aviso_dias", "aviso_km",
-    "aviso_horas", "ultima_data", "ultima_km", "ultima_horas", "observacao", "ativo"],
-  numeros: ["intervalo_meses", "intervalo_km", "intervalo_horas", "aviso_dias", "aviso_km", "aviso_horas", "ultima_km", "ultima_horas"],
+    "aviso_horas", "ultima_data", "ultima_km", "ultima_horas", "observacao", "ativo", "plano_manutencao_id", "acao", "primeira_meses",
+    "primeira_km", "primeira_horas", "ordem"],
+  numeros: ["intervalo_meses", "intervalo_km", "intervalo_horas", "aviso_dias", "aviso_km", "aviso_horas", "ultima_km", "ultima_horas",
+    "primeira_meses", "primeira_km", "primeira_horas", "ordem"],
+};
+// Planos de manutenção: o conjunto de atividades (veiculos_planos.plano_manutencao_id), simples ou detalhado
+TABELAS.veiculos_planos_manutencao = {
+  colunas: ["id", "perfil_id", "veiculo_id", "nome", "tipo", "contagem", "inicio_data", "inicio_km", "inicio_horas", "fonte", "observacao", "ativo"],
+  numeros: ["inicio_km", "inicio_horas"],
 };
 TABELAS.veiculos_servicos = {
   colunas: ["id", "perfil_id", "veiculo_id", "data", "tipo", "categoria", "descricao", "km", "horas", "valor", "fornecedor", "nota",
