@@ -46,6 +46,10 @@ ICON = {
     "truck": '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
     "car": '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
     "clipboard": '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+    "graduation": '<path d="M21.42 10.92a1 1 0 0 0-.02-1.84L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.83l8.57 3.91a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+    "compass": '<path d="m12.99 6.74 1.93 3.44"/><path d="M19.14 12a10 10 0 0 1-14.28 0"/><path d="m21 21-2.16-3.84"/><path d="m3 21 8.02-14.26"/><circle cx="12" cy="5" r="2"/>',
+    "wallet": '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+    "box": '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
 }
 
 
@@ -120,10 +124,12 @@ def head(titulo, descricao, com_formulario=False, extra="", indexar=True):
 
 # Linhas de projeto: submenu "Projetos" do cabeçalho, rodapé e seções de projetos.html
 PROJETOS_MENU = [
+    ("gestao-ativos", "Consultoria em gestão de ativos"),
+    ("treinamento-linha-amarela", "Treinamento de aplicação e performance – linha amarela"),
+    ("projeto-fabricacao", "Projeto e fabricação técnica"),
     ("laudos-projetos", "Laudos e projetos de Engenharia Mecânica"),
-    ("gestao-frotas-ativos", "Consultoria em gestão de frotas e ativos"),
-    ("eletrificacao", "Projeto de eletrificação de frota"),
-    ("indicacao", "Indicação de serviços técnicos"),
+    ("eletrificacao", "Eletrificação de frotas"),
+    ("indicacao", "Indicação e acompanhamento de serviços técnicos"),
 ]
 
 
@@ -182,24 +188,34 @@ SERVICOS_FORM = [
         ("Laudo eletromecânico", "16.7.5"),
         ("Laudo de caminhões", "16.5.5.4"),
         ("Laudo de implementos e reboques", "16.5.7 16.5.10"),
+        ("Laudo de máquinas e equipamentos industriais", "16.7.32"),
     ]),
     ("Laudo NR-13", [
         ("Laudo NR-13 – vaso de pressão / compressor", "16.3.2 16.3.3 16.3.15"),
         ("Laudo NR-13 – caldeira", "16.2.1.10"),
     ]),
-    ("Manutenção e gestão de frotas", [
+    ("Consultoria em gestão de ativos", [
+        ("Consultoria orçamentária de ativos e frotas", "16.5.6 16.5.5"),
+        ("Consultoria em gestão de ativos e frotas", "16.5.6 16.5.5"),
         ("Plano de manutenção de frota / equipamentos", "16.5.6 16.7.4"),
-        ("Consultoria em gestão de frota", "16.5.6 16.5.5"),
+        ("Consultoria em manutenção industrial", "16.7.13 16.7.32"),
+    ]),
+    ("Treinamentos", [
+        ("Treinamento de aplicação e performance – linha amarela", "16.5.6 16.5.5"),
         ("Treinamento para gestores de frota", "16.5.6 16.5.5"),
-        ("Especificação de insumos", "16.5.6 16.5.5"),
+        ("Outro treinamento técnico", "16.5.6 16.5.5"),
+    ]),
+    ("Projeto e fabricação técnica", [
+        ("Projeto de adequação a normas (NR-12 e outras)", "16.7.33 16.7.29"),
+        ("Projeto e fabricação de peças, dispositivos e estruturas", "16.1.1.7 16.1.1.15"),
+        ("Estudo ou análise técnica", "16.7.4"),
     ]),
     ("Eletrificação de frotas", [
         ("Análise de viabilidade de eletrificação de frota", "16.5.5 16.5.6"),
     ]),
-    ("Manutenção industrial", [
-        ("Laudo de máquinas e equipamentos industriais", "16.7.32"),
-        ("Consultoria em manutenção industrial", "16.7.13 16.7.32"),
-        ("Assessoria técnica em manutenção industrial", "16.7.13 16.7.32"),
+    ("Indicação e acompanhamento de serviços", [
+        ("Especificação de insumos", "16.5.6 16.5.5"),
+        ("Acompanhamento de serviços técnicos de terceiros", "16.7.13 16.7.32"),
     ]),
     ("Climatização", [
         ("PMOC", "16.2.2"),
@@ -406,17 +422,26 @@ EQUIPAMENTOS = [
 ]
 
 # Cards de "Projetos" na página inicial (o Laudo NR-12 aparece antes, em destaque):
-# âncora em projetos.html, ícone, título, texto e foto em img/servicos/<foto>.jpg
+# âncora em projetos.html, ícone, título, texto, foto em img/servicos/ e enquadramento da foto no card
 AREAS_INICIO = [
-    ("gestao-frotas-ativos", "presentation", "Consultoria para gestão de frotas",
-     "Planos de manutenção, indicadores, especificação de insumos e treinamentos para frotas de linha amarela e caminhões.",
-     "consultoria-frotas"),
-    ("eletrificacao", "bolt", "Eletrificação de frotas",
-     "Análise de viabilidade técnica e econômica para a transição de veículos e equipamentos para modelos elétricos ou híbridos.",
-     "eletrificacao"),
-    ("manutencao-industrial", "factory", "Manutenção industrial",
-     "Laudos, consultoria e assessoria técnica para máquinas, equipamentos e instalações industriais.",
-     "manutencao-industrial"),
+    ("gestao-ativos", "chart", "Consultoria em gestão de ativos",
+     "Consultoria orçamentária, de gestão e de manutenção de ativos, de um único equipamento a frotas inteiras, do pequeno ao grande porte.",
+     "gestao-ativos.webp", "center 60%"),
+    ("treinamento-linha-amarela", "graduation", "Treinamento para aplicação e performance de máquinas – linha amarela",
+     "Seleção do equipamento para cada aplicação, técnicas de operação, produtividade e consumo de combustível, com teoria e prática em campo.",
+     "treinamento-linha-amarela.webp", "center"),
+    ("projeto-fabricacao", "compass", "Projeto e fabricação técnica",
+     "Adequação a normas, projeto de produtos e dispositivos, estudos e análises técnicas, do desenho à fabricação, com ART.",
+     "projeto-fabricacao.webp", "center 60%"),
+]
+
+# Linha "Também" abaixo dos cards da página inicial: (link, texto)
+TAMBEM_INICIO = [
+    ("projetos.html#eletrificacao", "Eletrificação de frotas"),
+    ("laudo-nr13.html", "Laudo NR-13"),
+    ("projetos.html#refrigeracao", "Laudos e projetos de sistemas de refrigeração"),
+    ("projetos.html#treinamentos", "Outros treinamentos técnicos"),
+    ("projetos.html#indicacao", "Indicação e acompanhamento de serviços técnicos"),
 ]
 
 OUTROS = [
@@ -464,14 +489,16 @@ FAQ_INICIO = [
 ]
 
 FAQ_PROJETOS = [
-    ("A consultoria atende frotas de qualquer porte?",
-     "Sim. O escopo é definido de acordo com o tamanho da frota, os tipos de equipamento e os objetivos da operação."),
-    ("O treinamento pode ser realizado na empresa?",
-     "Sim. Os treinamentos são realizados na empresa ou online, com conteúdo adaptado à frota e à operação, e emissão de certificado de participação."),
+    ("A consultoria atende só frotas grandes?",
+     "Não. O atendimento vai de um único equipamento a frotas numerosas, de máquinas compactas a equipamentos de grande porte. O escopo é definido conforme o porte, os tipos de equipamento e os objetivos da operação."),
+    ("O que é a consultoria orçamentária?",
+     "É o planejamento e o acompanhamento do orçamento de manutenção dos ativos: previsão de preventivas, componentes, pneus e reformas, custo por hora trabalhada, custo total de propriedade e análise entre reformar, manter ou substituir o equipamento."),
+    ("O treinamento de linha amarela é teórico ou prático?",
+     "Os dois. O módulo teórico trata de aplicação, produtividade, consumo e segurança, e a prática é feita em campo, com os equipamentos e na operação do cliente, com certificado de participação."),
+    ("O projeto inclui a fabricação?",
+     "Pode incluir. O escopo pode ser só o projeto (desenhos, memorial de cálculo e ART) ou seguir com a especificação, o acompanhamento da fabricação, a inspeção e a entrega técnica."),
     ("A análise de eletrificação inclui o projeto elétrico da recarga?",
      "A análise dimensiona a demanda de energia e a infraestrutura de recarga necessária e serve de base para o projeto elétrico, que é elaborado por profissional habilitado em engenharia elétrica."),
-    ("Quais serviços de manutenção industrial são atendidos?",
-     "Laudos técnicos de máquinas e equipamentos, consultoria para estruturação e gestão da manutenção e assessoria técnica em paradas programadas, especificações, contratação e acompanhamento de serviços."),
     ("A indicação de insumos e serviços tem vínculo com fornecedores?",
      "Não. A indicação é técnica e independente, baseada na aplicação, na severidade da operação, nas recomendações do fabricante e no custo por hora trabalhada."),
 ]
@@ -524,7 +551,7 @@ def pagina_inicial():
         "@context": "https://schema.org",
         "@type": "ProfessionalService",
         "name": "Marcos Zanette – Engenharia Mecânica",
-        "description": "Laudo NR-12 para equipamentos móveis, gestão e eletrificação de frotas, manutenção industrial, laudos NR-13, PMOC e ART.",
+        "description": "Consultoria em gestão de ativos, treinamento de aplicação e performance de máquinas de linha amarela, projeto e fabricação técnica, laudo NR-12 para equipamentos móveis, laudos NR-13, PMOC e ART.",
         "telephone": "+55-32-99811-1414",
         "email": EMAIL,
         "address": {"@type": "PostalAddress", "addressLocality": "Juiz de Fora", "addressRegion": "MG", "addressCountry": "BR"},
@@ -534,7 +561,7 @@ def pagina_inicial():
 
     areas = "\n".join(
         f"""          <article class="svc">
-            <div class="svc-img" style="--photo:url('{versao(f"img/servicos/{foto_}.jpg")}') center / cover no-repeat">
+            <div class="svc-img" style="--photo:url('{versao(f"img/servicos/{foto_}")}') {pos} / cover no-repeat">
               <span class="svc-icon">{icon(ic)}</span>
             </div>
             <div class="svc-body">
@@ -543,7 +570,7 @@ def pagina_inicial():
               <a class="link-arrow" href="projetos.html#{ancora}">Saiba mais</a>
             </div>
           </article>"""
-        for ancora, ic, titulo, texto, foto_ in AREAS_INICIO
+        for ancora, ic, titulo, texto, foto_, pos in AREAS_INICIO
     )
     grupos = "\n".join(
         f"""            <div class="equip-grupo">
@@ -568,7 +595,7 @@ def pagina_inicial():
 
     return head(
         "Soluções em Engenharia Mecânica | Laudo NR-12 e Gestão de Frotas",
-        "Laudo NR-12 para equipamentos móveis, gestão e eletrificação de frotas, manutenção industrial, laudos NR-13, PMOC e ART. Engenheiro mecânico especialista em linha amarela e caminhões linha diesel.",
+        "Laudo NR-12 para equipamentos móveis, consultoria em gestão de ativos, treinamento de máquinas de linha amarela, projeto e fabricação técnica, laudos NR-13, PMOC e ART. Engenheiro mecânico especialista em linha amarela e caminhões linha diesel.",
         com_formulario=True, extra=extra,
     ) + header("") + f"""
   <main>
@@ -610,7 +637,7 @@ def pagina_inicial():
 {areas}
         </div>
         <div class="proj-mais">
-          <p><b>Também:</b> <a href="laudo-nr13.html">Laudo NR-13</a> · <a href="projetos.html#refrigeracao">Projetos e laudos de sistemas de refrigeração</a> · <a href="projetos.html#treinamentos">Treinamentos técnicos</a> · <a href="projetos.html#indicacao">Indicação de serviços técnicos</a></p>
+          <p><b>Também:</b> {" · ".join(f'<a href="{l}">{t}</a>' for l, t in TAMBEM_INICIO)}</p>
           <a class="btn btn-dark" href="projetos.html">Ver todos os projetos</a>
         </div>
       </div>
@@ -691,7 +718,7 @@ LAUDOS = [
     ("laudos-mecanicos", "wrench", "Laudos mecânicos e eletromecânicos",
      ["Avaliação técnica de equipamentos e componentes", "Laudos de condição e de análise de falhas", "Sistemas mecânicos e eletromecânicos, com ART"],
      None),
-    ("refrigeracao", "snow", "Projetos e laudos de sistemas de refrigeração",
+    ("refrigeracao", "snow", "Laudos e projetos de sistemas de refrigeração",
      ["PMOC conforme a Lei 13.589/2018", "Projeto de instalação de ar-condicionado com cálculo de carga térmica", "Laudos técnicos de sistemas de climatização"],
      ("pmoc.html", "PMOC")),
     ("pareceres", "file", "Vistorias, pareceres e memoriais de cálculo",
@@ -723,22 +750,37 @@ def pagina_projetos():
               <li>Modificações e acidentes</li>
             </ul>"""
     laudos = "\n".join(painel(a, ic, t, itens, link) for a, ic, t, itens, link in LAUDOS)
-    destaques = [
+
+    def blocos(itens, cls="highlight-grid highlight-3"):
+        return f'<div class="{cls}">\n' + "\n".join(
+            f"""            <div class="highlight">{icon(ic)}<h4>{t}</h4><p>{d}</p></div>"""
+            for ic, t, d in itens
+        ) + "\n        </div>"
+
+    escala = blocos([
+        ("wrench", "Um único equipamento",
+         "Orçamento de reforma, plano de manutenção dedicado ou avaliação técnica pontual de uma máquina específica."),
+        ("truck", "Frotas e parques de máquinas",
+         "De poucas unidades a frotas numerosas, com planos, indicadores e orçamento padronizados por família de equipamento."),
+        ("box", "Do pequeno ao grande porte",
+         "Equipamentos compactos e de apoio, caminhões, máquinas de linha amarela de grande porte, máquinas e instalações industriais."),
+    ])
+    destaques = blocos([
         ("track", "Material rodante", "Avaliação de desgaste e especificação de esteiras, roletes, rodas-guia e sapatas conforme a aplicação."),
         ("tire", "Pneus", "Especificação por aplicação e severidade da operação, com acompanhamento de desgaste, pressão e custo por hora ou quilômetro."),
         ("filter", "Insumos de manutenção preventiva e corretiva", "Filtros, lubrificantes, graxas, fluidos e componentes de reposição adequados a cada plano de manutenção."),
         ("fuel", "Eficiência energética de combustíveis", "Análise de consumo por hora trabalhada ou por quilômetro, comparação entre combustíveis e aditivos e identificação de perdas."),
-    ]
-    destaques_html = "\n".join(
-        f"""            <div class="highlight">{icon(ic)}<h4>{t}</h4><p>{d}</p></div>"""
-        for ic, t, d in destaques
-    )
+    ], cls="highlight-grid highlight-4")
+    publico = "\n".join(f"          <li>{p}</li>" for p in [
+        "Operadores", "Instrutores de operação", "Supervisores e encarregados", "Gestores de frota e de produção",
+        "Equipes de manutenção",
+    ])
     subnav = "\n".join(f'        <a href="#{a}">{t}</a>' for a, t in PROJETOS_MENU)
     faixa = versao(foto("img/projetos.jpg", "img/servicos/consultoria-frotas.jpg"))
 
     return head(
-        "Projetos de Engenharia Mecânica | Laudo NR-12, Gestão de Frotas e Eletrificação",
-        "Laudos e projetos de engenharia mecânica, laudo NR-12 para equipamentos móveis, consultoria em gestão de frotas e ativos, eletrificação de frotas, manutenção industrial e indicação de serviços técnicos.",
+        "Projetos de Engenharia Mecânica | Gestão de Ativos, Treinamentos, Projetos e Laudos",
+        "Consultoria em gestão de ativos (orçamento, gestão e manutenção), treinamento de aplicação e performance de máquinas de linha amarela, projeto e fabricação técnica, laudos NR-12 e NR-13, eletrificação de frotas e acompanhamento de serviços técnicos.",
         com_formulario=True,
     ) + header("index.html") + f"""
   <main>
@@ -746,7 +788,7 @@ def pagina_projetos():
       <div class="container">
         <nav class="crumbs" aria-label="Você está em"><a href="index.html">Página inicial</a> / Projetos</nav>
         <h1>Projetos</h1>
-        <p>Laudos, projetos, consultoria e treinamentos em engenharia mecânica para equipamentos móveis, frotas e instalações industriais.</p>
+        <p>Consultoria em gestão de ativos, treinamentos, projetos, fabricação técnica e laudos em engenharia mecânica para equipamentos móveis, frotas e instalações industriais.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#contato">Solicitar proposta</a>
         </div>
@@ -759,8 +801,122 @@ def pagina_projetos():
       </div>
     </nav>
 
+    <!-- ============ CONSULTORIA EM GESTÃO DE ATIVOS ============ -->
+    <section id="gestao-ativos">
+      <span class="ancora" id="gestao-frotas-ativos"></span><span class="ancora" id="manutencao-industrial"></span>
+      <div class="container">
+        <h2 class="section-title">Consultoria em gestão de ativos</h2>
+        <p class="section-intro">Apoio técnico para que cada equipamento entregue o máximo de disponibilidade e de vida útil com o menor custo possível, do planejamento do orçamento à execução da manutenção. O atendimento vai de um único equipamento a frotas numerosas, de máquinas compactas e equipamentos de apoio a máquinas de grande porte e instalações industriais.</p>
+        <div class="banner-foto photo" style="--photo:url('{versao("img/servicos/gestao-ativos.webp")}') center 70% / cover no-repeat" role="img" aria-label="Grupo de profissionais em seminário técnico de equipamentos de linha amarela"></div>
+        <div class="ind-grid">
+{painel("consultoria-orcamentaria", "wallet", "Consultoria orçamentária", [
+    "Orçamento anual de manutenção por equipamento e por frota: preventivas, componentes, pneus, material rodante e reformas",
+    "Custo por hora trabalhada ou por quilômetro e custo total de propriedade (TCO)",
+    "Planejamento de reformas, troca de componentes principais e renovação de frota (CAPEX e OPEX)",
+    "Análise técnica e econômica entre reformar, manter ou substituir o equipamento",
+    "Acompanhamento do realizado em relação ao orçado, com análise dos desvios",
+])}
+{painel("consultoria-gestao", "chart", "Consultoria de gestão", [
+    "Diagnóstico da gestão de manutenção: processos, equipe, sistemas e histórico de falhas",
+    "Indicadores: disponibilidade física, utilização, MTBF, MTTR, backlog e custo",
+    "Criticidade dos ativos e definição de prioridades de investimento",
+    "Controle da documentação técnica: laudos NR-12 e NR-13, ARTs e manuais",
+    "Preparação para mobilização em grandes contratantes, auditorias e fiscalizações",
+])}
+{painel("consultoria-manutencao", "wrench", "Consultoria de manutenção", [
+    "Planos de manutenção preventiva e preditiva por equipamento, com base no horímetro, na quilometragem e nas recomendações do fabricante",
+    "Rotinas de inspeção pré-uso, lubrificação e análise de óleo",
+    "Análise de falhas recorrentes e de causa raiz, com ações de confiabilidade",
+    "Gestão de sobressalentes e de componentes de reposição",
+    "Planejamento e acompanhamento de paradas programadas",
+])}
+        </div>
+        <h3 class="subhead">Da máquina única à frota inteira</h3>
+        {escala}
+        <p class="note note-largo"><b>Formato:</b> diagnóstico pontual, projeto com escopo e prazo definidos ou acompanhamento contínuo, conforme o porte e os objetivos da operação.</p>
+        <div class="feature-actions">
+          <a class="btn btn-primary" href="#contato">Solicitar proposta</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TREINAMENTO LINHA AMARELA ============ -->
+    <section class="bg-gray" id="treinamento-linha-amarela">
+      <div class="container">
+        <h2 class="section-title">Treinamento para aplicação e performance de máquinas – linha amarela</h2>
+        <p class="section-intro">Treinamento técnico para escolher o equipamento certo para cada aplicação e extrair dele o máximo de produção, com segurança, menor consumo de combustível e menor desgaste. Une teoria e prática em campo e é adaptado aos equipamentos e à operação de cada cliente.</p>
+        <div class="banner-foto photo" style="--photo:url('{versao("img/servicos/treinamento-linha-amarela.webp")}') center 55% / cover no-repeat" role="img" aria-label="Motoniveladora em demonstração prática para uma turma de treinamento em campo"></div>
+        {checks([
+                ("Seleção e aplicação do equipamento", "Escolha da máquina, do implemento e da configuração conforme o material, a distância de transporte e o volume a movimentar."),
+                ("Técnicas de operação e produtividade", "Ciclos de carga, posicionamento, uso correto da caçamba, da lâmina e dos implementos e redução de tempos improdutivos."),
+                ("Dimensionamento e combinação de frota", "Equilíbrio entre os equipamentos de carga e de transporte, cálculo de produção e de custo por tonelada ou por metro cúbico."),
+                ("Consumo de combustível e eficiência", "Hábitos de operação, marcha lenta, modos de potência e acompanhamento do consumo por hora trabalhada."),
+                ("Preservação do equipamento", "Cuidados com pneus, material rodante e ferramentas de penetração no solo, e inspeção pré-uso."),
+                ("Segurança na operação", "Condições do terreno, das praças de trabalho e dos acessos, e os requisitos de segurança das normas regulamentadoras aplicáveis."),
+            ], cls="checks checks-2")}
+        <h3 class="subhead">Para quem</h3>
+        <ul class="chips">
+{publico}
+        </ul>
+        <p class="note note-largo"><b>Formato:</b> na empresa ou no local da operação, com módulo teórico e prática em campo com os equipamentos do cliente. Certificado de participação.</p>
+
+        <h3 class="subhead" id="treinamentos">Outros treinamentos técnicos</h3>
+        <div class="fleet-grid">
+{painel("", "badge", "Manutenção e gestão", [
+    "Gestão de manutenção de frotas: planejamento, controle e indicadores",
+    "Confiabilidade e análise de falhas",
+    "Lubrificação e controle de contaminação",
+], nota='''
+            <p class="note">Na empresa ou online, com conteúdo adaptado à frota e à operação.</p>''')}
+{painel("", "clipboard", "Segurança e conformidade", [
+    "NR-12 aplicada a equipamentos móveis: requisitos, inspeção e documentação",
+    "Inspeção pré-uso para operadores e mecânicos",
+    "Conteúdo sob medida para a necessidade da empresa",
+])}
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PROJETO E FABRICAÇÃO TÉCNICA ============ -->
+    <section id="projeto-fabricacao">
+      <div class="container">
+        <h2 class="section-title">Projeto e fabricação técnica</h2>
+        <p class="section-intro">Soluções de engenharia mecânica do estudo à peça pronta: adequação de máquinas e equipamentos a normas, projeto de produtos e dispositivos, estudos e análises técnicas, com desenhos, memorial de cálculo e ART registrada no CREA.</p>
+        <div class="banner-foto photo" style="--photo:url('{versao("img/servicos/projeto-fabricacao.webp")}') center 62% / cover no-repeat" role="img" aria-label="Pá carregadeira e caminhão fora de estrada em pátio de operação"></div>
+        <div class="grid-2 grid-2-topo">
+{painel("adequacao-normas", "clipboard", "Adequação a normas e conformidades", [
+    "Projeto de adequação de máquinas e equipamentos à NR-12: proteções, dispositivos de segurança, sistemas de acesso e sinalização",
+    "Soluções para as recomendações de laudos NR-12 e NR-13 e para as exigências de contratantes",
+    "Atendimento a normas ABNT, ISO e requisitos técnicos de clientes",
+])}
+{painel("projeto-produtos", "compass", "Projeto de produtos e dispositivos", [
+    "Implementos, adaptações e acessórios para equipamentos móveis",
+    "Plataformas, escadas, guarda-corpos e estruturas de acesso",
+    "Dispositivos de içamento, suportes, bases e ferramentas especiais",
+    "Desenhos de fabricação e lista de materiais",
+])}
+{painel("estudos-analises", "search", "Estudos e análises técnicas", [
+    "Memoriais de cálculo estrutural e de içamento",
+    "Análise de falhas e propostas de melhoria de componentes",
+    "Estudos de viabilidade técnica de modificações",
+    "Especificação de materiais, soldagem e tratamentos",
+])}
+{painel("fabricacao", "factory", "Fabricação e entrega técnica", [
+    "Especificação e cotação com fornecedores qualificados",
+    "Acompanhamento da fabricação e inspeção de qualidade",
+    "Inspeção de recebimento, instalação e testes",
+    "Documentação técnica e ART do projeto e da fabricação",
+])}
+        </div>
+        <p class="note note-largo"><b>Entregável:</b> projeto com desenhos, memorial de cálculo, especificação de materiais e ART; quando contratado, o acompanhamento segue até a fabricação e a entrega técnica.</p>
+        <div class="feature-actions">
+          <a class="btn btn-primary" href="#contato">Solicitar proposta</a>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ LAUDOS E PROJETOS ============ -->
-    <section id="laudos-projetos">
+    <section class="bg-gray" id="laudos-projetos">
       <div class="container">
         <h2 class="section-title">Laudos e projetos de Engenharia Mecânica</h2>
         <p class="section-intro">Laudos técnicos, projetos e pareceres com ART registrada no CREA, para equipamentos móveis, máquinas e instalações.</p>
@@ -776,63 +932,10 @@ def pagina_projetos():
       </div>
     </section>
 
-    <!-- ============ GESTÃO DE FROTAS E ATIVOS ============ -->
-    <section class="bg-gray" id="gestao-frotas-ativos">
-      <div class="container">
-        <h2 class="section-title">Consultoria em gestão de frotas e ativos</h2>
-        <p class="section-intro">Apoio técnico a gestores de frotas e de manutenção industrial, com foco na disponibilidade dos equipamentos, na redução do custo de manutenção e na conformidade com a legislação.</p>
-        <div class="banner-foto photo" style="--photo:url('{versao("img/servicos/consultoria-frotas.jpg")}') center / cover no-repeat" role="img" aria-label="Ilustração de escavadeira, pá carregadeira e caminhão basculante com painéis de plano de manutenção, disponibilidade e custo por hora"></div>
-        <div class="fleet-grid">
-{painel("", "presentation", "Consultoria para gestão de frotas", [
-    "Diagnóstico da gestão de manutenção: processos, indicadores e histórico de falhas",
-    "Planos de manutenção preventiva por equipamento, com base no horímetro ou na quilometragem e nas recomendações do fabricante",
-    "Indicadores: disponibilidade física, MTBF, MTTR, backlog e custo por hora trabalhada",
-    "Análise de falhas recorrentes e ações de confiabilidade",
-    "Rotinas de inspeção pré-uso e controle da documentação técnica (laudos NR-12, ARTs, manuais)",
-    "Preparação da frota para mobilização em grandes contratantes",
-])}
-{painel("treinamentos", "badge", "Treinamentos técnicos", [
-    "Gestão de manutenção de frotas: planejamento, controle e indicadores",
-    "NR-12 aplicada a equipamentos móveis: requisitos, inspeção e documentação",
-    "Inspeção pré-uso para operadores e mecânicos",
-    "Lubrificação e controle de contaminação",
-    "Confiabilidade e análise de falhas",
-], nota='''
-            <p class="note">Na empresa ou online, com conteúdo adaptado à frota e à operação. Certificado de participação.</p>''')}
-        </div>
-
-        <h3 class="subhead" id="manutencao-industrial">Manutenção industrial</h3>
-        <p class="section-intro">Laudos, consultoria e assessoria técnica para aumentar a disponibilidade e a segurança de máquinas, equipamentos e instalações industriais.</p>
-        <div class="banner-foto photo" style="--photo:url('{versao("img/servicos/manutencao-industrial.jpg")}') center / cover no-repeat" role="img" aria-label="Ilustração de manutenção industrial: conjunto motor-bomba, ponte rolante, painel de comando e vaso de pressão"></div>
-        <div class="ind-grid">
-{painel("", "clipboard", "Laudos", [
-    "Laudos técnicos de máquinas e equipamentos industriais",
-    "Laudo NR-12 de máquinas fixas e linhas de produção",
-    "Laudo NR-13 de vasos de pressão, compressores e caldeiras",
-    "Laudos de condição e de análise de falhas",
-])}
-{painel("", "chart", "Consultoria", [
-    "Plano de manutenção preventiva, preditiva e corretiva",
-    "Indicadores: disponibilidade, MTBF, MTTR e backlog",
-    "Criticidade e gestão de ativos",
-    "Análise de causa raiz de falhas recorrentes",
-    "Gestão de sobressalentes e estoque de peças",
-])}
-{painel("", "search", "Assessoria técnica", [
-    "Planejamento e acompanhamento de paradas programadas",
-    "Especificação técnica para compra de equipamentos e serviços",
-    "Avaliação técnica de propostas e fornecedores",
-    "Acompanhamento e fiscalização de serviços de terceiros",
-    "Suporte técnico em auditorias e fiscalizações",
-])}
-        </div>
-      </div>
-    </section>
-
     <!-- ============ ELETRIFICAÇÃO ============ -->
     <section id="eletrificacao">
       <div class="container">
-        <h2 class="section-title">Projeto de eletrificação de frota</h2>
+        <h2 class="section-title">Eletrificação de frotas</h2>
         <p class="section-intro">Análise de viabilidade técnica e econômica para a transição de veículos e equipamentos a combustão para modelos elétricos ou híbridos. Metas de descarbonização, exigências de grandes contratantes e a variação do preço do diesel tornam a eletrificação uma decisão estratégica: a análise indica onde ela é viável e em quanto tempo o investimento retorna.</p>
         <div class="banner-foto photo" style="--photo:url('{versao("img/servicos/eletrificacao.jpg")}') center / cover no-repeat" role="img" aria-label="Ilustração de caminhão elétrico conectado a uma estação de recarga"></div>
         {checks([
@@ -850,20 +953,25 @@ def pagina_projetos():
       </div>
     </section>
 
-    <!-- ============ INDICAÇÃO DE SERVIÇOS TÉCNICOS ============ -->
+    <!-- ============ INDICAÇÃO E ACOMPANHAMENTO DE SERVIÇOS TÉCNICOS ============ -->
     <section class="bg-gray" id="indicacao">
       <div class="container">
-        <h2 class="section-title">Indicação de serviços técnicos</h2>
-        <p class="section-intro">Indicação técnica dos insumos e serviços mais adequados a cada equipamento e condição de operação. <strong>Recomendação independente, sem vínculo com fabricantes ou fornecedores.</strong></p>
-        <div class="highlight-grid highlight-4">
-{destaques_html}
-        </div>
+        <h2 class="section-title">Indicação e acompanhamento de serviços técnicos</h2>
+        <p class="section-intro">Indicação técnica dos insumos e serviços mais adequados a cada equipamento e condição de operação, e acompanhamento da execução até a entrega. <strong>Recomendação independente, sem vínculo com fabricantes ou fornecedores.</strong></p>
+        {destaques}
         <div class="kv">
           <p><b>Serviços especializados:</b> indicação de serviços de manutenção, reforma de componentes e análises laboratoriais adequados a cada caso.</p>
           <p><b>Também avaliados:</b> peças de desgaste e ferramentas de penetração no solo (dentes, lâminas e bordas cortantes).</p>
           <p><b>Critérios:</b> aplicação e severidade da operação, recomendações do fabricante, histórico de falhas, análise de óleo e custo por hora trabalhada.</p>
           <p><b>Entregável:</b> relatório de especificação com as recomendações por equipamento.</p>
         </div>
+        <h3 class="subhead" id="acompanhamento">Acompanhamento de serviços técnicos</h3>
+        {checks([
+                ("Especificação e contratação", "Escopo técnico para cotação, avaliação técnica das propostas e apoio na escolha do fornecedor."),
+                ("Acompanhamento da execução", "Visitas técnicas e fiscalização de reformas de componentes, serviços em oficinas e manutenções de terceiros."),
+                ("Recebimento e testes", "Inspeção do serviço entregue, testes de funcionamento e conferência da documentação e das garantias."),
+                ("Registro técnico", "Relatório do serviço com evidências fotográficas e recomendações, com ART quando aplicável."),
+            ], cls="checks checks-2")}
       </div>
     </section>
 
@@ -926,7 +1034,7 @@ PAGINAS = [
             ("O laudo atende às exigências de mobilização de grandes contratantes?",
              "O laudo contempla apreciação de riscos, matriz de conformidade, registro fotográfico e ART, que são os itens normalmente exigidos para a liberação de equipamentos em operações de mineração, portos e óleo e gás."),
             ("O laudo inclui a adequação dos equipamentos?",
-             "O laudo identifica o que precisa ser adequado e indica as soluções técnicas. A fabricação e a instalação de proteções físicas não fazem parte do laudo."),
+             "O laudo identifica o que precisa ser adequado e indica as soluções técnicas. A fabricação e a instalação de proteções físicas não fazem parte do laudo e podem ser contratadas à parte, no serviço de <a href=\"projetos.html#projeto-fabricacao\">projeto e fabricação técnica</a>."),
             ("Como é definido o valor do serviço?",
              "O valor é definido conforme a quantidade e o tipo de equipamento e a necessidade de deslocamento, e é informado na proposta."),
         ],
