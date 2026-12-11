@@ -33,16 +33,15 @@ function cabecalho(perfil) {
 }
 
 // Resumo de cada módulo: { texto, alerta }. Só consulta o que o perfil pode ver.
-async function resumos(armazem, perfil, empresas) {
+async function resumos(armazem, perfil, empresas, caixaConfig) {
   const tem = (m) => pode(perfil, m);
   const r = { tarefas: [] }; // tarefas pendentes (janela ao entrar)
-  const [arts, tratados, todosLanc, demandas, usuarios, caixaConfig, caixaMov] = await Promise.all([
+  const [arts, tratados, todosLanc, demandas, usuarios, caixaMov] = await Promise.all([
     tem("art") ? armazem.listar() : null,
     tem("art") ? armazem.tratados() : null,
     tem("financeiro") || tem("empresas") ? armazem.colecao("lancamentos").listar() : null,
     tem("demandas") ? armazem.colecao("demandas").listar() : null,
     tem("usuarios") ? armazem.usuarios.listar() : null,
-    tem("empresas") && armazem.caixa ? armazem.caixa.config() : null,
     tem("empresas") ? armazem.colecao("caixa_movimentos").listar() : null,
   ].map((p) => Promise.resolve(p).catch(() => null)));
   // Caixa das empresas: o card dele fica no lugar dos cards das empresas que fazem parte dele
@@ -138,7 +137,7 @@ function card(m, resumo, empresa = null, caixa = null) {
       <span class="modulo-icone">${m.icone}</span>
       <h2>${titulo}</h2>
       <p>${descricao}</p>
-      ${resumo ? `<span class="modulo-status${resumo.alerta ? " com-alerta" : ""}">${esc(resumo.texto)}</span>` : ""}
+      ${resumo && resumo.texto ? `<span class="modulo-status${resumo.alerta ? " com-alerta" : ""}">${esc(resumo.texto)}</span>` : ""}
       <span class="modulo-abrir">Abrir</span>
     </a>`;
 }
@@ -184,9 +183,13 @@ async function iniciar() {
     history.replaceState(null, "", location.pathname);
   }
 
-  renderizar(perfil, empresas);
+  // A configuração do caixa vem antes da primeira pintura: é ela que diz quais empresas aparecem juntas no card do
+  // caixa. Sem isso a grade saía primeiro com um card por empresa e depois trocava pelo card do caixa.
+  const caixaConfig = pode(perfil, "empresas") && armazem.caixa ? await Promise.resolve(armazem.caixa.config()).catch(() => null) : null;
+  const noCaixa = caixaConfig && (caixaConfig.empresas || []).length ? { caixa: { empresas: caixaConfig.empresas } } : {};
+  renderizar(perfil, empresas, noCaixa);
   $("#conteudo").hidden = false;
-  const resumo = await resumos(armazem, perfil, empresas);
+  const resumo = await resumos(armazem, perfil, empresas, caixaConfig);
   renderizar(perfil, empresas, resumo);
 
   // Tarefas pendentes: lançamentos a classificar e gastos a pagar já vencidos no próprio painel de finanças, ARTs que
