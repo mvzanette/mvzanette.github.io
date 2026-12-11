@@ -426,10 +426,10 @@ EQUIPAMENTOS = [
 AREAS_INICIO = [
     ("gestao-ativos", "chart", "Consultoria em gestão de ativos",
      "Consultoria orçamentária, de gestão e de manutenção de ativos, de um único equipamento a frotas inteiras, do pequeno ao grande porte.",
-     "gestao-ativos.webp", "center 60%"),
+     "gestao-ativos.webp", "center"),
     ("treinamento-linha-amarela", "graduation", "Treinamento para aplicação e performance de máquinas – linha amarela",
      "Seleção do equipamento para cada aplicação, técnicas de operação, produtividade e consumo de combustível, com teoria e prática em campo.",
-     "treinamento-linha-amarela.webp", "center"),
+     "treinamento-linha-amarela.webp", "center 60%"),
     ("projeto-fabricacao", "compass", "Projeto e fabricação técnica",
      "Adequação a normas, projeto de produtos e dispositivos, estudos e análises técnicas, do desenho à fabricação, com ART.",
      "projeto-fabricacao.webp", "center 60%"),
@@ -807,7 +807,7 @@ def pagina_projetos():
       <div class="container">
         <h2 class="section-title">Consultoria em gestão de ativos</h2>
         <p class="section-intro">Apoio técnico para que cada equipamento entregue o máximo de disponibilidade e de vida útil com o menor custo possível, do planejamento do orçamento à execução da manutenção. O atendimento vai de um único equipamento a frotas numerosas, de máquinas compactas e equipamentos de apoio a máquinas de grande porte e instalações industriais.</p>
-        <div class="banner-foto photo" style="--photo:url('{versao("img/servicos/gestao-ativos.webp")}') center 70% / cover no-repeat" role="img" aria-label="Grupo de profissionais em seminário técnico de equipamentos de linha amarela"></div>
+        <div class="banner-foto photo" style="--photo:url('{versao("img/servicos/gestao-ativos.webp")}') center 55% / cover no-repeat" role="img" aria-label="Motoniveladora em operação diante de uma turma de profissionais em campo"></div>
         <div class="ind-grid">
 {painel("consultoria-orcamentaria", "wallet", "Consultoria orçamentária", [
     "Orçamento anual de manutenção por equipamento e por frota: preventivas, componentes, pneus, material rodante e reformas",
@@ -845,7 +845,7 @@ def pagina_projetos():
       <div class="container">
         <h2 class="section-title">Treinamento para aplicação e performance de máquinas – linha amarela</h2>
         <p class="section-intro">Treinamento técnico para escolher o equipamento certo para cada aplicação e extrair dele o máximo de produção, com segurança, menor consumo de combustível e menor desgaste. Une teoria e prática em campo e é adaptado aos equipamentos e à operação de cada cliente.</p>
-        <div class="banner-foto photo" style="--photo:url('{versao("img/servicos/treinamento-linha-amarela.webp")}') center 55% / cover no-repeat" role="img" aria-label="Motoniveladora em demonstração prática para uma turma de treinamento em campo"></div>
+        <div class="banner-foto photo" style="--photo:url('{versao("img/servicos/treinamento-linha-amarela.webp")}') center 70% / cover no-repeat" role="img" aria-label="Turma do seminário de aplicação e performance de máquinas de linha amarela"></div>
         {checks([
                 ("Seleção e aplicação do equipamento", "Escolha da máquina, do implemento e da configuração conforme o material, a distância de transporte e o volume a movimentar."),
                 ("Técnicas de operação e produtividade", "Ciclos de carga, posicionamento, uso correto da caçamba, da lâmina e dos implementos e redução de tempos improdutivos."),
