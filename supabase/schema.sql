@@ -2059,6 +2059,16 @@ alter table public.veiculos_planos add constraint veiculos_planos_primeira_check
   check ((primeira_meses is null or primeira_meses > 0) and (primeira_km is null or primeira_km > 0) and (primeira_horas is null or primeira_horas > 0));
 create index if not exists veiculos_planos_plano_manutencao_idx on public.veiculos_planos (plano_manutencao_id);
 
+-- Reprogramar preventiva: nova data escolhida para uma atividade (adiada_para), que vale enquanto a última vez feita
+-- continuar a mesma (adiada_ref = "data|km|horas" da última baixa). Com uma nova baixa, volta a regra do plano.
+alter table public.veiculos_planos add column if not exists adiada_para date;
+alter table public.veiculos_planos add column if not exists adiada_ref text;
+alter table public.veiculos_planos add column if not exists adiada_motivo text;
+alter table public.veiculos_planos add column if not exists adiada_em date;
+alter table public.veiculos_planos drop constraint if exists veiculos_planos_adiada_check;
+alter table public.veiculos_planos add constraint veiculos_planos_adiada_check
+  check (char_length(adiada_ref) <= 80 and char_length(adiada_motivo) <= 300);
+
 drop trigger if exists veiculos_planos_manutencao_atualizado_em on public.veiculos_planos_manutencao;
 create trigger veiculos_planos_manutencao_atualizado_em before update on public.veiculos_planos_manutencao
   for each row execute function public.tocar_atualizado_em();

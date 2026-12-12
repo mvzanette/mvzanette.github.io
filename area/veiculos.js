@@ -1,7 +1,7 @@
 // Área restrita – Veículos pessoais: cadastro dos veículos, marcadores (leituras de km e horas), manutenção preventiva
 // (por tempo, km ou horas, o que vencer primeiro), serviços e troca de peças, despesas e notas fiscais anexadas.
 // As contas ficam em veiculos-regras.js (as mesmas da rotina de e-mails); o banco guarda só o que foi lançado.
-import { abrirPagina } from "./sessao.js";
+import { abrirPagina, hashGuardado } from "./sessao.js";
 import { pode } from "./modulos.js";
 import * as V from "./veiculos-regras.js";
 import { $, $$, esc, moeda, avisar, opcoes, prepararDialogos, numeroDigitado, baixarCsv } from "./ui.js";
@@ -137,8 +137,10 @@ function renderGeral() {
   $("#geral-alertas").innerHTML = lista.length ? `<ul class="veic-alertas">${lista.map((a) => `<li class="veic-alerta g-${a.gravidade}">
       <div><b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p></div>
       ${a.tipo === "marcador" ? `<button class="btn btn-claro" type="button" data-leitura="${esc(a.veiculo.id)}">Lançar leitura</button>`
-        : a.tipo === "programa" ? `<span class="linha-acoes"><button class="btn btn-claro" type="button" data-baixa="${esc(a.planos.map((p) => p.id).join(","))}" data-baixa-programa="${esc(a.programa.id)}">Dar baixa (registrar serviço)</button></span>`
-        : `<span class="linha-acoes"><button class="btn btn-claro" type="button" data-feita="${esc(a.plano.id)}">Registrar que foi feita</button></span>`}
+        : a.tipo === "programa" ? `<span class="linha-acoes"><button class="btn btn-claro" type="button" data-baixa="${esc(a.planos.map((p) => p.id).join(","))}" data-baixa-programa="${esc(a.programa.id)}">Dar baixa (registrar serviço)</button>
+          <button class="btn btn-claro" type="button" data-reprogramar="${esc(a.planos.map((p) => p.id).join(","))}" data-reprogramar-programa="${esc(a.programa.id)}">Reprogramar</button></span>`
+        : `<span class="linha-acoes"><button class="btn btn-claro" type="button" data-feita="${esc(a.plano.id)}">Registrar que foi feita</button>
+          <button class="btn btn-claro" type="button" data-reprogramar="${esc(a.plano.id)}">Reprogramar</button></span>`}
     </li>`).join("")}</ul>` : '<p class="dica veic-ok">Tudo em dia: nenhuma preventiva vencida ou próxima e as leituras estão dentro dos 3 meses.</p>';
 }
 
@@ -161,9 +163,10 @@ function linhaPreventiva(s, v) {
     <td>${esc(acaoTexto(p) || "—")}</td>
     <td>${esc(intervaloTexto(p, v))}${primeiraTexto(p, v) ? `<br><small class="dica">1ª vez: ${esc(primeiraTexto(p, v))}</small>` : ""}</td>
     <td>${s.ultima ? `${esc(marcoTexto(s.ultima)) || "—"}<br><small class="dica">${origem}</small>` : '<span class="dica">—</span>'}</td>
-    <td>${esc(marcoTexto(prox)) || "—"}${s.previsao && !(prox.data === s.previsao) ? `<br><small class="dica">previsão: ${V.dataBR(s.previsao)}</small>` : ""}</td>
+    <td>${esc(marcoTexto(prox)) || "—"}${s.reprogramada ? `<br><small class="veic-reprog">reprogramada${s.reprogramada.antes ? `, era ${V.dataBR(s.reprogramada.antes)}` : ""}${s.reprogramada.motivo ? ` · ${esc(s.reprogramada.motivo)}` : ""}</small>` : ""}${s.previsao && !(prox.data === s.previsao) ? `<br><small class="dica">previsão: ${V.dataBR(s.previsao)}</small>` : ""}</td>
     <td>${etiqueta(V.CLASSE_ESTADO[s.estado], V.ROTULO_ESTADO[s.estado], s.texto)}</td>
-    <td class="acao-cel"><button class="btn btn-claro" type="button" data-feita="${esc(p.id)}">Feita</button></td></tr>`;
+    <td class="acao-cel"><button class="btn btn-claro" type="button" data-feita="${esc(p.id)}">Feita</button>
+      ${s.ultima ? `<br><button class="btn-link" type="button" data-reprogramar="${esc(p.id)}">Reprogramar</button>` : ""}</td></tr>`;
 }
 const primeiraTexto = (p, v) => [p.primeira_meses ? `${V.numBR(p.primeira_meses, 1)} ${Number(p.primeira_meses) === 1 ? "mês" : "meses"}` : "",
   V.usaKm(v) && p.primeira_km ? V.kmBR(p.primeira_km) : "", V.usaHoras(v) && p.primeira_horas ? V.horasBR(p.primeira_horas) : ""].filter(Boolean).join(" ou ");
@@ -186,7 +189,8 @@ function renderPreventivas() {
         <div><b>${esc(g.nome)}</b> <small class="dica">${g.tipo === "simples" ? "plano simples" : `${ativas.length + inativas.length} atividades`} · ${esc(contagemTexto(g))}${g.ativo === false ? " · desativado" : ""}</small>
           ${pa && g.ativo !== false ? `<br><span class="veic-parada">Próxima ${esc(pa.texto)}${pa.semBase ? ` · ${pa.semBase} sem base` : ""}</span>` : ""}</div>
         <span class="linha-acoes">${pa && pa.estado !== "sem" ? etiqueta(V.CLASSE_ESTADO[pa.estado], V.ROTULO_ESTADO[pa.estado]) : ""}
-          ${ids.length ? `<button class="btn btn-claro" type="button" data-baixa="${esc(ids.join(","))}" data-baixa-programa="${esc(g.id)}">Dar baixa</button>` : ""}
+          ${ids.length ? `<button class="btn btn-claro" type="button" data-baixa="${esc(ids.join(","))}" data-baixa-programa="${esc(g.id)}">Dar baixa</button>
+            <button class="btn btn-claro" type="button" data-reprogramar="${esc(ids.join(","))}" data-reprogramar-programa="${esc(g.id)}">Reprogramar</button>` : ""}
           <button class="btn-link" type="button" data-programa="${esc(g.id)}">Editar plano</button></span></div></td></tr>`
         + linhas.map((s) => linhaPreventiva(s, v)).join(""));
     }
@@ -607,7 +611,7 @@ function abrirPlano(id, veiculoId = null) {
       </div>
     </div>
     <div class="dlg-rodape">
-      ${existente ? '<button class="btn btn-perigo esquerda" type="button" id="btn-excluir-plano">Excluir</button><button class="btn btn-claro" type="button" id="btn-plano-feita">Registrar que foi feita</button>' : ""}
+      ${existente ? '<button class="btn btn-perigo esquerda" type="button" id="btn-excluir-plano">Excluir</button><button class="btn btn-claro" type="button" id="btn-plano-feita">Registrar que foi feita</button><button class="btn btn-claro" type="button" id="btn-plano-reprog">Reprogramar</button>' : ""}
       <button class="btn btn-claro" type="button" data-fechar>Cancelar</button>
       <button class="btn btn-primary" type="submit">Salvar</button>
     </div>
@@ -664,6 +668,78 @@ function abrirPlano(id, veiculoId = null) {
     }
   });
   $("#btn-plano-feita", form)?.addEventListener("click", () => { dlg.close(); abrirServico(null, { planoId: p.id }); });
+  $("#btn-plano-reprog", form)?.addEventListener("click", () => { dlg.close(); abrirReprogramar([p.id]); });
+  dlg.showModal();
+}
+
+// ---------------------------------------------------------------- diálogo: reprogramar preventiva (adiar ou mudar a data)
+// A nova data fica em cada atividade (adiada_para) junto com a referência da última vez feita (adiada_ref): vale até a
+// próxima baixa. Só muda o prazo por tempo; o km e as horas continuam valendo.
+function abrirReprogramar(ids, programaId = null) {
+  const sits = quadros.flatMap((q) => q.preventivas).filter((s) => ids.includes(s.plano.id) && s.ultima);
+  if (!sits.length) return avisar("Informe primeiro quando foi feita pela última vez: sem isso não há data para reprogramar.");
+  const programa = programaId ? programas.find((g) => g.id === programaId) : sits[0].programa;
+  const v = veiculoDe(sits[0].plano.veiculo_id);
+  const datas = [...new Set(sits.map((s) => s.proxima.data).filter(Boolean))].sort();
+  const algumaReprog = sits.some((s) => s.reprogramada);
+  const kmAtivo = sits.some((s) => s.proxima.km != null || s.proxima.horas != null);
+  const dlg = $("#dlg-reprog");
+  dlg.innerHTML = `<form id="form-reprog">
+    <div class="dlg-cab"><h2 id="titulo-reprog">Reprogramar preventiva</h2><button class="btn-link" data-fechar type="button">Fechar</button></div>
+    <div class="dlg-corpo">
+      <p><b>${esc(v.nome)}</b>${programa ? ` · ${esc(programa.nome)}` : ""}</p>
+      <p>Data atual: <b>${datas.length ? datas.map(V.dataBR).join(", ") : "sem prazo por tempo"}</b>.</p>
+      <div class="campos">
+        <label class="c3">Nova data<input type="date" name="para" min="${hoje}" required value="${esc(algumaReprog ? sits.find((s) => s.reprogramada).reprogramada.para : "")}"></label>
+        <label class="c3">Motivo (opcional)<input name="motivo" maxlength="300" placeholder="Ex.: viagem, oficina sem horário"></label>
+      </div>
+      <fieldset class="bloco"><legend>Atividades reprogramadas (${sits.length})</legend>
+        <div class="veic-reprog-lista">${sits.map((s) => `<label><input type="checkbox" name="ids" value="${esc(s.plano.id)}" checked>
+          <span>${esc(nomeAtividade(s.plano))} <small class="dica">${s.proxima.data ? V.dataBR(s.proxima.data) : "—"}${s.reprogramada ? " (já reprogramada)" : ""}</small></span></label>`).join("")}</div>
+      </fieldset>
+      <p class="dica">A nova data vale até a próxima baixa. Depois que o serviço for registrado, o próximo vencimento volta a seguir o plano${programa && programa.contagem === "calendario" ? " (calendário da concessionária)" : ""}.${kmAtivo ? " O limite por km continua valendo." : ""}</p>
+    </div>
+    <div class="dlg-rodape">
+      ${algumaReprog ? '<button class="btn btn-claro esquerda" type="button" id="btn-desfazer-reprog">Desfazer reprogramação</button>' : ""}
+      <button class="btn btn-claro" type="button" data-fechar>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Reprogramar</button>
+    </div>
+  </form>`;
+  const form = $("#form-reprog", dlg);
+  const gravar = async (lista, valores) => {
+    for (const s of lista) await col("veiculos_planos").salvar({ ...s.plano, ...valores(s) });
+  };
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const para = f.get("para");
+    const escolhidas = sits.filter((s) => f.getAll("ids").includes(s.plano.id));
+    if (!para || para < hoje) return avisar("Escolha uma data de hoje em diante.");
+    if (!escolhidas.length) return avisar("Marque pelo menos uma atividade.");
+    const antes = [...new Set(escolhidas.map((s) => s.proxima.data).filter(Boolean))].sort().map(V.dataBR).join(", ") || "sem data";
+    if (!confirm(`Reprogramar ${escolhidas.length === 1 ? "1 atividade" : `${escolhidas.length} atividades`} de ${antes} para ${V.dataBR(para)}?\n\nOs avisos passam a contar da nova data até a próxima baixa.`)) return;
+    try {
+      const motivo = String(f.get("motivo") || "").trim() || null;
+      await gravar(escolhidas, (s) => ({ adiada_para: para, adiada_ref: V.refUltima(s.ultima), adiada_motivo: motivo, adiada_em: hoje }));
+      avisar(`Reprogramada para ${V.dataBR(para)}.`);
+      dlg.close();
+      await recarregar();
+    } catch (err) {
+      avisar("Não foi possível reprogramar: " + err.message);
+    }
+  });
+  $("#btn-desfazer-reprog", form)?.addEventListener("click", async () => {
+    const lista = sits.filter((s) => s.reprogramada);
+    if (!confirm(`Desfazer a reprogramação de ${lista.length === 1 ? "1 atividade" : `${lista.length} atividades`}? Volta a valer a data do plano.`)) return;
+    try {
+      await gravar(lista, () => ({ adiada_para: null, adiada_ref: null, adiada_motivo: null, adiada_em: null }));
+      avisar("Reprogramação desfeita.");
+      dlg.close();
+      await recarregar();
+    } catch (err) {
+      avisar("Não foi possível desfazer: " + err.message);
+    }
+  });
   dlg.showModal();
 }
 
@@ -1076,6 +1152,7 @@ async function iniciar() {
     if ((x = el("[data-ir]"))) return irPara(x.dataset.ir);
     if ((x = el("[data-leitura]"))) return abrirLeitura(x.dataset.leitura);
     if ((x = el("[data-editar-leitura]"))) return abrirLeitura(null, x.dataset.editarLeitura);
+    if ((x = el("[data-reprogramar]"))) return abrirReprogramar(x.dataset.reprogramar.split(","), x.dataset.reprogramarPrograma || null);
     if ((x = el("[data-baixa]"))) return abrirServico(null, { planoIds: x.dataset.baixa.split(","), programaId: x.dataset.baixaPrograma || null });
     if ((x = el("[data-programa]"))) return abrirPrograma(x.dataset.programa);
     if ((x = el("[data-programa-veiculo]"))) return abrirPrograma(null, x.dataset.programaVeiculo);
@@ -1090,6 +1167,16 @@ async function iniciar() {
     if (e.key === "Enter" && e.target.matches("tr.clicavel")) e.target.click();
   });
 
+  // Link do e-mail de aviso: veiculos.html#reprogramar=<id[,id...]> abre direto a reprogramação
+  const pedido = /^#reprogramar=([\w,-]+)/.exec(location.hash || hashGuardado("veiculos.html"));
+  if (pedido) {
+    irPara("preventivas");
+    const ids = pedido[1].split(",");
+    const g = programas.find((x) => ids.includes(x.id));
+    const alvo = g ? quadros.flatMap((q) => q.paradas).find((pa) => pa.programa.id === g.id) : null;
+    abrirReprogramar(alvo ? alvo.itens.map((s) => s.plano.id) : ids, g ? g.id : null);
+    return;
+  }
   const inicial = location.hash.slice(1);
   if ($$("#veic-abas [role=tab]").some((b) => b.dataset.aba === inicial)) irPara(inicial);
 }

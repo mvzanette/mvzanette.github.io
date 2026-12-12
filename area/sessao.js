@@ -36,6 +36,12 @@ export async function abrirPagina(pagina) {
   }
   const usuario = await armazem.usuario();
   if (!usuario) {
+    // O que vem depois do # (ex.: o link "Reprogramar" do e-mail) volta junto depois do login: veja hashGuardado()
+    try {
+      if (location.hash) sessionStorage.setItem("mz-volta-hash", JSON.stringify({ pagina, hash: location.hash }));
+    } catch {
+      /* sem armazenamento: abre a página sem o atalho */
+    }
     location.replace(`${PAGINA_LOGIN}?volta=${encodeURIComponent(pagina)}`);
     return null;
   }
@@ -131,5 +137,16 @@ function mostrarErro(texto, armazem) {
   if (armazem) {
     $("#area-top").hidden = false;
     $("#btn-sair").addEventListener("click", () => sair(armazem));
+  }
+}
+
+// Atalho (#...) pedido antes do login, para a página que o pediu; lido uma vez só
+export function hashGuardado(pagina) {
+  try {
+    const v = JSON.parse(sessionStorage.getItem("mz-volta-hash") || "null");
+    sessionStorage.removeItem("mz-volta-hash");
+    return v && v.pagina === pagina ? v.hash : "";
+  } catch {
+    return "";
   }
 }

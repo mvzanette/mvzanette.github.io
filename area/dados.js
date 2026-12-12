@@ -58,7 +58,7 @@ TABELAS.veiculos_marcadores = { colunas: ["id", "perfil_id", "veiculo_id", "data
 TABELAS.veiculos_planos = {
   colunas: ["id", "perfil_id", "veiculo_id", "nome", "intervalo_meses", "intervalo_km", "intervalo_horas", "aviso_dias", "aviso_km",
     "aviso_horas", "ultima_data", "ultima_km", "ultima_horas", "observacao", "ativo", "plano_manutencao_id", "acao", "primeira_meses",
-    "primeira_km", "primeira_horas", "ordem"],
+    "primeira_km", "primeira_horas", "ordem", "adiada_para", "adiada_ref", "adiada_motivo", "adiada_em"],
   numeros: ["intervalo_meses", "intervalo_km", "intervalo_horas", "aviso_dias", "aviso_km", "aviso_horas", "ultima_km", "ultima_horas",
     "primeira_meses", "primeira_km", "primeira_horas", "ordem"],
 };

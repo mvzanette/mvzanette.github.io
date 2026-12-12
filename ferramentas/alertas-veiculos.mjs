@@ -13,6 +13,7 @@ const TESTE = process.argv.includes("--teste");
 const hoje = hojeISO();
 const SITE = (ALERTA_LINK || "https://mvzanette.github.io/area-restrita.html").replace(/area\/.*$|area-restrita\.html.*$/, "").replace(/\/?$/, "/");
 const PAGINA = SITE + "area/veiculos.html";
+const reprogTexto = (a) => (a.tipo === "programa" ? ` Reprogramar: ${PAGINA}#reprogramar=${a.programa.id}` : a.tipo === "preventiva" ? ` Reprogramar: ${PAGINA}#reprogramar=${a.plano.id}` : "");
 
 async function rest(caminho, opcoes = {}) {
   const resposta = await fetch(`${SUPABASE_URL}/rest/v1/${caminho}`, {
@@ -58,7 +59,7 @@ export function montarEmail(nome, { alertas, novos, quadros }) {
     ? `Veículos: ${venc.length} ${venc.length === 1 ? "aviso vencido" : "avisos vencidos"}${prox.length ? ` e ${prox.length} ${prox.length === 1 ? "próximo" : "próximos"}` : ""}`
     : `Veículos: ${prox.length} ${prox.length === 1 ? "manutenção ou leitura próxima" : "manutenções ou leituras próximas"}`;
   const leitura = (q) => (q.atual ? `${[usaKm(q.veiculo) && q.atual.km != null ? kmBR(q.atual.km) : "", usaHoras(q.veiculo) && q.atual.horas != null ? horasBR(q.atual.horas) : ""].filter(Boolean).join(" · ")} em ${dataBR(q.atual.data)}` : "sem leitura");
-  const linhaTexto = (a) => `- ${novo.has(a.chave) ? "[NOVO] " : ""}${a.titulo}. ${a.texto}`;
+  const linhaTexto = (a) => `- ${novo.has(a.chave) ? "[NOVO] " : ""}${a.titulo}. ${a.texto}${reprogTexto(a)}`;
   const texto = [
     `Olá, ${nome}.`,
     "",
@@ -70,7 +71,9 @@ export function montarEmail(nome, { alertas, novos, quadros }) {
     "Lembre: a quilometragem e as horas precisam ser lançadas pelo menos a cada 3 meses.",
     `Lançar leitura ou registrar o serviço: ${PAGINA}`,
   ].join("\n");
-  const item = (a) => `<li style="margin:0 0 10px"><b>${escapar(a.titulo)}</b>${novo.has(a.chave) ? ' <span style="background:#f5b800;color:#111;padding:1px 6px;font-size:11px;font-weight:bold">NOVO</span>' : ""}<br><span style="color:#59616a">${escapar(a.texto)}</span></li>`;
+  // Preventiva ou plano: link para reprogramar (adiar ou mudar a data) direto na página
+  const reprog = (a) => (a.tipo === "programa" ? `${PAGINA}#reprogramar=${a.programa.id}` : a.tipo === "preventiva" ? `${PAGINA}#reprogramar=${a.plano.id}` : null);
+  const item = (a) => `<li style="margin:0 0 10px"><b>${escapar(a.titulo)}</b>${novo.has(a.chave) ? ' <span style="background:#f5b800;color:#111;padding:1px 6px;font-size:11px;font-weight:bold">NOVO</span>' : ""}<br><span style="color:#59616a">${escapar(a.texto)}</span>${reprog(a) ? `<br><a href="${reprog(a)}" style="color:#8a6400;font-size:13px">Reprogramar esta preventiva</a>` : ""}</li>`;
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1e2125;max-width:640px">
   <div style="background:#16181b;color:#fff;padding:16px 20px;border-bottom:4px solid #f5b800"><b>Veículos pessoais</b> · avisos de manutenção</div>
   <div style="padding:20px">

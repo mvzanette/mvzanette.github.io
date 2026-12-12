@@ -398,6 +398,12 @@ altera o cadastro.
   Modelos prontos em `MODELOS_PLANO` (`area/veiculos-regras.js`): o plano do manual da Honda Elite 125 2025+ (tabela p. 47–49),
   a revisão periódica dessa moto (simples), "Manutenção preventiva 5.000 km" e um exemplo detalhado. Dá para copiar um plano
   para outro veículo. Avisos e e-mail: as atividades de um plano saem num aviso só por plano, com a lista do que fazer.
+- **Reprogramar preventiva:** botão no cabeçalho do plano (as atividades da próxima parada), nos avisos e em cada atividade.
+  Escolhe a nova data (qualquer dia de hoje em diante), um motivo opcional e as atividades; o site pede confirmação. A data
+  fica em `veiculos_planos.adiada_para` e vale até a próxima baixa (`adiada_ref` guarda a última vez feita: com um serviço
+  novo, o vencimento volta à regra do plano). Só muda o prazo por tempo; km e horas continuam valendo. "Desfazer
+  reprogramação" volta à data do plano. O e-mail de aviso traz o link "Reprogramar esta preventiva"
+  (`veiculos.html#reprogramar=<id>`, que sobrevive ao login).
 - **Marcadores:** leituras de hodômetro (km) e horímetro (horas). Pelo menos uma a cada 3 meses: aos 75 dias o site pede a
   leitura, depois de 90 vira aviso vencido. Os km/horas anotados nos serviços também contam como leitura.
 - **Serviços e peças:** preventiva, corretiva e troca de peça, com peças e valores, oficina, nº da nota, preventivas cumpridas e
