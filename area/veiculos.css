@@ -115,6 +115,11 @@
 .veic-grupo-prev + .veic-grupo-prev { margin-top: 14px; }
 .veic-grupo-prev > p { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 0 0 8px; }
 .veic-alinhar { display: flex; align-items: flex-end; }
+.veic-reprog-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 16px; max-height: 260px; overflow: auto; }
+.veic-reprog-lista label { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 8px; font: 500 0.9rem/1.35 var(--font-body, inherit); text-transform: none; letter-spacing: normal; }
+.veic-reprog-lista input { width: auto; margin-top: 3px; }
+.veic-reprog { color: var(--c-8a6400, #8a6400); font-weight: 600; }
+:root[data-tema="escuro"] .veic-reprog { color: var(--yellow); }
 
 @media (max-width: 720px) {
   .veic-cards, .veic-grade { grid-template-columns: 1fr; }

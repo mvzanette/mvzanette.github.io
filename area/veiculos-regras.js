@@ -196,6 +196,11 @@ export function ultimaDoPlano(plano, servicos = [], programa = null, veiculo = n
   if (ini) return { ...ini, servico: null, vezes: 0, inicio: true };
   return null;
 }
+// Referência da última vez feita: a reprogramação (adiada_para) vale enquanto a última vez continuar a mesma; com uma
+// nova baixa, o vencimento volta à regra normal do plano.
+export const refUltima = (u) => (u ? `${u.data || ""}|${u.km ?? ""}|${u.horas ?? ""}` : "");
+export const reprogramacaoValida = (plano, ultima) => !!(plano.adiada_para && plano.adiada_ref != null && plano.adiada_ref === refUltima(ultima));
+
 export function inicioDoPrograma(programa, veiculo = null) {
   if (!programa) return null;
   const data = programa.inicio_data || (veiculo && veiculo.aquisicao) || null;
@@ -239,12 +244,16 @@ export function situacaoPlano(plano, veiculo, { servicos = [], atual = null, uso
   }
   const meses = n(plano.intervalo_meses), ikm = usaKm(veiculo) ? n(plano.intervalo_km) : null, ih = usaHoras(veiculo) ? n(plano.intervalo_horas) : null;
   const est = (falta, aviso) => (falta <= 0 ? "vencida" : falta <= aviso ? "proxima" : "ok");
-  if (meses && ultima.data) {
-    const data = alvo("meses", ultima.data, ini.data || null, meses, somarMeses);
+  let dataNormal = meses && ultima.data ? alvo("meses", ultima.data, ini.data || null, meses, somarMeses) : null;
+  // Reprogramada: a data escolhida substitui o prazo por tempo até a próxima baixa (o km e as horas continuam valendo)
+  if (reprogramacaoValida(plano, ultima)) r.reprogramada = { para: plano.adiada_para, antes: dataNormal, motivo: plano.adiada_motivo || null, em: plano.adiada_em || null };
+  const data = r.reprogramada ? r.reprogramada.para : dataNormal;
+  if (data) {
     const falta = diasEntre(hoje, data);
     r.proxima.data = data;
+    const verbo = r.reprogramada ? "reprogramada para" : falta < 0 ? "venceu em" : "vence em";
     r.criterios.push({ tipo: "tempo", falta, estado: est(falta, avisoDias(plano)), quando: data,
-      texto: falta < 0 ? `venceu em ${dataBR(data)} (${textoDias(falta)})` : `vence em ${dataBR(data)} (${textoDias(falta)})` });
+      texto: `${verbo} ${dataBR(data)} (${textoDias(falta)})${r.reprogramada && r.reprogramada.antes ? `, era ${dataBR(r.reprogramada.antes)}` : ""}` });
   }
   if (ikm && ultima.km != null) {
     const alvoKm = alvo("km", ultima.km, ini.km ?? null, ikm, somaNum);
