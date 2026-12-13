@@ -278,6 +278,7 @@ function limparConexaoBanco(c) {
 const CONEXAO_REPETIDA = "Essa conexão já está cadastrada (aqui ou no painel de outra pessoa).";
 const numerosContaBanco = (c) => ({ ...c, saldo: c.saldo == null ? null : Number(c.saldo), limite: c.limite == null ? null : Number(c.limite),
   limite_disponivel: c.limite_disponivel == null ? null : Number(c.limite_disponivel) });
+const numerosPosicaoBanco = (x) => ({ ...x, saldo: Number(x.saldo) });
 const numerosMovimentoBanco = (m) => ({ ...m, valor: Number(m.valor), saldo_apos: m.saldo_apos == null ? null : Number(m.saldo_apos) });
 // Extrato lido pelo site: os últimos 13 meses
 const desdeMovimentos = () => { const d = new Date(); d.setMonth(d.getMonth() - 13); return d.toISOString().slice(0, 10); };
@@ -504,7 +505,7 @@ function armazemDemo() {
   const DESEJOS = "mz-area-demo-financas-desejos";
   const PLANOS = "mz-area-demo-financas-planos";
   const CAIXINHAS = "mz-area-demo-financas-caixinhas";
-  const BANCOS = "mz-area-demo-bancos"; // { conexoes, contas, movimentos } (no demo, contas e movimentos só vêm de exemplo)
+  const BANCOS = "mz-area-demo-bancos"; // { conexoes, contas, movimentos, posicoes } (no demo, só vêm de exemplo)
   const pdfsFinancas = []; // PDFs só durante a sessão
   const lerPerfis = () => lerJson(PERFIS, []);
   const eu = () => {
@@ -832,10 +833,10 @@ function armazemDemo() {
       },
       // Bancos conectados: as conexões de quem é o painel, com as contas e o extrato que a rotina gravou
       async bancos(perfilId) {
-        if (!acessoFinancas(perfilId)) return { conexoes: [], contas: [], movimentos: [] };
+        if (!acessoFinancas(perfilId)) return { conexoes: [], contas: [], movimentos: [], posicoes: [] };
         const b = lerJson(BANCOS, {});
         const de = (lista) => (lista || []).filter((x) => x.perfil_id === perfilId);
-        return { conexoes: de(b.conexoes), contas: de(b.contas), movimentos: de(b.movimentos).sort((a, c) => c.data.localeCompare(a.data)) };
+        return { conexoes: de(b.conexoes), contas: de(b.contas), movimentos: de(b.movimentos).sort((a, c) => c.data.localeCompare(a.data)), posicoes: de(b.posicoes) };
       },
       async salvarConexaoBanco(conexao) {
         const linha = limparConexaoBanco(conexao);
@@ -856,7 +857,8 @@ function armazemDemo() {
         exigirDono(c.perfil_id);
         const contas = (b.contas || []).filter((x) => x.conexao_id !== id);
         const ids = new Set(contas.map((x) => x.id));
-        gravarJson(BANCOS, { conexoes: b.conexoes.filter((x) => x.id !== id), contas, movimentos: (b.movimentos || []).filter((m) => ids.has(m.conta_id)) });
+        gravarJson(BANCOS, { conexoes: b.conexoes.filter((x) => x.id !== id), contas, movimentos: (b.movimentos || []).filter((m) => ids.has(m.conta_id)),
+          posicoes: (b.posicoes || []).filter((x) => ids.has(x.conta_id)) });
       },
       async revisarMovimentos(ids) {
         const b = lerJson(BANCOS, {});
@@ -1320,7 +1322,10 @@ async function armazemSupabase(url, chave) {
           movimentos.push(...data.map(numerosMovimentoBanco));
           if (data.length < 1000) break;
         }
-        return { conexoes: cx.data || [], contas: (ct.data || []).map(numerosContaBanco), movimentos };
+        // Saldo de cada investimento mês a mês (tabela criada depois das outras: sem ela, sem o histórico)
+        const ps = await sb.from("bancos_posicoes").select("*").eq("perfil_id", perfilId).gte("mes", desdeMovimentos().slice(0, 7)).order("mes");
+        const posicoes = ps.error ? [] : (ps.data || []).map(numerosPosicaoBanco);
+        return { conexoes: cx.data || [], contas: (ct.data || []).map(numerosContaBanco), movimentos, posicoes };
       },
       async salvarConexaoBanco(conexao) {
         const { id, ...campos } = limparConexaoBanco(conexao);

@@ -12,7 +12,7 @@ import { linkFinancas, pode } from "./modulos.js";
 import { lerArquivoFinancas, outrasPessoas, soFaturas } from "./financas-importar.js";
 import { desenharFinancas } from "./financas-painel.js";
 import { desenharDesejos } from "./financas-desejos.js";
-import { desenharInvestimentosPessoais, registroAte, resumir, ultimoMes } from "./financas-investimentos.js";
+import { aplicarBanco, desenharInvestimentosPessoais, registroAte, resumir, ultimoMes } from "./financas-investimentos.js";
 import { lerPainelSoCalculo, mostrarCasal } from "./financas-casal.js";
 import { prepararPlanoAporte } from "./financas-plano.js";
 import { CATEGORIA as CAT_CAIXINHA, prepararCaixinhas } from "./financas-caixinhas.js";
@@ -2557,6 +2557,25 @@ async function iniciar() {
   // cadastrou, para a carteira conjunta e o aporte previsto terem uma fonte só nos dois painéis
   const outroDoCasal = parceiro ? (dono.id === perfil.id ? parceiro : { id: perfil.id, nome: perfil.nome || perfil.email }) : null;
   const prefsOutro = outroDoCasal ? await armazem.financas.preferencias(outroDoCasal.id).catch(() => null) : null;
+  // Bancos conectados (Open Finance): sem as tabelas no banco, a aba fica escondida. Os investimentos ligados a uma
+  // posição do banco pegam os saldos de cada mês e as aplicações e resgates de lá (os de quem é o painel são gravados;
+  // os conjuntos da outra pessoa, com os bancos dela, só para ver aqui, até ela abrir o painel dela)
+  bancos = await armazem.financas.bancos(dono.id).catch(() => null);
+  if (bancos && prefs && Array.isArray(prefs.investimentos)) {
+    const r = aplicarBanco(prefs.investimentos, bancos);
+    if (r.mudou) {
+      prefs = { ...prefs, investimentos: r.lista };
+      try {
+        prefs = (await armazem.financas.salvarPreferencias(dono.id, { investimentos: r.lista })) || prefs;
+      } catch (e) {
+        console.warn("Saldos dos investimentos pelo banco:", e.message);
+      }
+    }
+  }
+  if (prefsOutro && Array.isArray(prefsOutro.investimentos) && prefsOutro.investimentos.some((i) => i.banco)) {
+    const bancosOutro = await armazem.financas.bancos(outroDoCasal.id).catch(() => null);
+    if (bancosOutro) prefsOutro.investimentos = aplicarBanco(prefsOutro.investimentos, bancosOutro).lista;
+  }
   const curto = (p) => String((p && (p.nome || p.email)) || "").trim().split(/[\s@]/)[0];
   const conjuntos = [...(Array.isArray(prefs && prefs.investimentos) ? prefs.investimentos : []), ...(Array.isArray(prefsOutro && prefsOutro.investimentos) ? prefsOutro.investimentos : [])]
     .filter((i) => i.conta === "casal");
@@ -2571,8 +2590,6 @@ async function iniciar() {
   // Caixinhas: as de quem é o painel e as do casal (sem a tabela no banco, a aba fica escondida)
   let caixinhas = await armazem.financas.caixinhas(idsPlano).catch(() => null);
   const caixinhasDoDono = (lista) => (lista || []).filter((c) => c.dono === "casal" || c.perfil_id === dono.id);
-  // Bancos conectados (Open Finance): sem as tabelas no banco, a aba fica escondida
-  bancos = await armazem.financas.bancos(dono.id).catch(() => null);
   painel = desenharFinancas({
     dados: registro.dados,
     carteira: registro.investimentos,
@@ -2750,6 +2767,9 @@ async function iniciar() {
     },
     lancarGasto: lancarInvestimentoNoCaixa,
     lancarEntrada: lancarResgateNoCaixa,
+    bancos: () => bancos,
+    foraDoBanco: () => ((prefs && prefs.caixa) || {}).investimentosForaDoBanco || [],
+    aoDeixarFora: (ids) => salvarPrefs({ caixa: { investimentosForaDoBanco: ids } }),
   });
   recomecarCategorias();
   recomecarContas();
