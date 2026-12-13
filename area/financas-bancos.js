@@ -78,7 +78,8 @@ export function prepararBancos({ bancos, perfilId, salvar, apagar }) {
   let todos = false;
   let editando = null;
 
-  const contasDe = (conexaoId) => dados.contas.filter((c) => c.conexao_id === conexaoId);
+  // Investimento resgatado todo (saldo zero) sai da lista de saldos
+  const contasDe = (conexaoId) => dados.contas.filter((c) => c.conexao_id === conexaoId && !(c.tipo === "investimento" && !Number(c.saldo)));
   const conexaoDe = (conta) => dados.conexoes.find((c) => c.id === conta.conexao_id);
   const nomeConta = (conta) => [nomeConexao(conexaoDe(conta)), conta.nome || TIPO[conta.tipo], conta.final ? `final ${conta.final}` : ""].filter(Boolean).join(" · ");
 
@@ -91,7 +92,7 @@ export function prepararBancos({ bancos, perfilId, salvar, apagar }) {
 
     if (!conexoes.length) {
       $("#bc-saldos").innerHTML = `<h2>Nenhum banco conectado ainda</h2>
-        <p class="sub">Conecte os bancos pelo Meu Pluggy (Open Finance, gratuito para uso pessoal). Duas vezes por dia o site lê os saldos, os cartões, os investimentos e o extrato de cada conta, e as saídas do extrato aparecem para importar como gastos.</p>
+        <p class="sub">Conecte os bancos pelo Meu Pluggy (Open Finance, gratuito para uso pessoal). Duas vezes por dia o site lê os saldos, os cartões, os investimentos e o extrato de cada conta. As saídas do extrato aparecem para importar como gastos, e os investimentos, para ligar na aba Investimentos (os saldos passam a se atualizar sozinhos).</p>
         ${comoConectar(true)}`;
       $("#bc-extrato").hidden = true;
       $("#bc-conexoes").hidden = true;
@@ -106,7 +107,7 @@ export function prepararBancos({ bancos, perfilId, salvar, apagar }) {
       const cab = `<tr class="bc-grupo"><th colspan="2">${esc(nomeConexao(cx))} <span class="chip ${situacaoConexao(cx)[1]}">${esc(situacaoConexao(cx)[0])}</span>
         ${cx.banco_atualizado_em ? `<div class="sub" style="font-weight:400">banco atualizou em ${esc(quandoBR(cx.banco_atualizado_em))}</div>` : ""}</th></tr>`;
       if (!lista.length) return [cab, `<tr><td colspan="2" class="sub">${cx.sincronizado_em ? "Nenhuma conta nesta conexão." : "Os dados aparecem depois da próxima leitura (7h ou 19h)."}</td></tr>`];
-      return [cab, ...lista.map((c) => `<tr><td>${esc(c.nome || TIPO[c.tipo])}<div class="sub">${esc(TIPO[c.tipo])}${c.final ? ` · final ${esc(c.final)}` : ""}</div></td>
+      return [cab, ...lista.map((c) => `<tr><td>${esc(c.nome || TIPO[c.tipo])}<div class="sub">${esc(TIPO[c.tipo])}${c.final ? ` · final ${esc(c.final)}` : ""}${c.tipo === "investimento" && c.vencimento ? ` · vence ${dataBR(c.vencimento)}` : ""}</div></td>
         <td class="r num ${c.tipo === "cartao" ? "" : Number(c.saldo) < 0 ? "neg" : ""}">${brl(c.saldo)}${c.tipo === "cartao" ? `<div class="sub">fatura atual${c.vencimento ? `, vence ${dataBR(c.vencimento)}` : ""}${c.limite_disponivel != null ? `<br>limite disponível ${brl(c.limite_disponivel)}` : ""}</div>` : ""}</td></tr>`)];
     });
     $("#bc-saldos").innerHTML = `<h2>Saldos</h2>
@@ -119,7 +120,8 @@ export function prepararBancos({ bancos, perfilId, salvar, apagar }) {
   }
 
   function movimentosFiltrados() {
-    const contas = new Map(dados.contas.map((c) => [c.id, c]));
+    // Só contas e cartões: as aplicações e os resgates dos investimentos aparecem na aba Investimentos
+    const contas = new Map(dados.contas.filter((c) => c.tipo !== "investimento").map((c) => [c.id, c]));
     const mes = /^\d{4}-\d{2}$/.test(filtro.periodo) ? filtro.periodo : null;
     const desde = mes ? null : diasAtras(Number(filtro.periodo) || 30);
     const busca = filtro.busca.trim().toLowerCase();
@@ -134,7 +136,8 @@ export function prepararBancos({ bancos, perfilId, salvar, apagar }) {
     const contasComMov = dados.contas.filter((c) => c.tipo !== "investimento");
     painel.hidden = !contasComMov.length;
     if (!contasComMov.length) return;
-    const meses = [...new Set(dados.movimentos.map((m) => m.data.slice(0, 7)))].sort().reverse();
+    const idsContas = new Set(contasComMov.map((c) => c.id));
+    const meses = [...new Set(dados.movimentos.filter((m) => idsContas.has(m.conta_id)).map((m) => m.data.slice(0, 7)))].sort().reverse();
     const lista = movimentosFiltrados();
     const vis = todos ? lista : lista.slice(0, 100);
     const entradas = centavos(lista.filter((m) => m.valor > 0).reduce((t, m) => t + m.valor, 0));

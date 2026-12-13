@@ -5,6 +5,7 @@
 // Ficam nas preferências do painel (financas_preferencias.investimentos), separados da carteira conjunta do projeto.
 // Nenhum dado pessoal aqui: os investimentos, os nomes e os valores vêm do banco.
 import { $, esc, avisar, numeroDigitado } from "./ui.js";
+import { nomeConexao } from "./financas-bancos.js";
 
 // Classes na ordem fixa das cores do gráfico (a última, "Outros", é neutra)
 export const CLASSES = [
@@ -119,6 +120,96 @@ export function detectar(nome) {
   return r;
 }
 
+// ---------------------------------------------------------------- investimentos lidos do banco (Open Finance)
+// Uma posição do banco é uma linha de bancos_contas com tipo "investimento" (detalhes: o que o Pluggy manda do título).
+// O investimento daqui ligado a ela (inv.banco = id da posição) tem o saldo de cada mês e as aplicações e os resgates
+// vindos do banco; nada disso lança gasto ou entrada no caixa (o dinheiro que sai da conta entra pelo extrato).
+const SUBTIPO_PLUGGY = { CDB: "cdb", LCI: "lci", LCA: "lca", LC: "lc", LF: "lf", LIG: "lig", CRI: "cri", CRA: "cra", DEBENTURES: "debenture",
+  RETIREMENT: "vgbl", VGBL: "vgbl", PGBL: "pgbl", STOCK_FUND: "fundo_acoes", MULTIMARKET_FUND: "fundo_multi", EXCHANGE_FUND: "fundo_cambial",
+  FIXED_INCOME_FUND: "fundo_rf", INVESTMENT_FUND: "fundo_rf", REAL_ESTATE_FUND: "fii", STOCK: "acoes", BDR: "bdr", ETF: "etf", ETF_FUND: "etf", STRUCTURED_NOTE: "coe" };
+const INDEXADOR_PLUGGY = { CDI: "cdi", SELIC: "selic", IPCA: "ipca" };
+const taxaBR = (v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+// Tipo, indexador, taxa e vencimento de uma posição do banco: pelo que o banco manda e, no que faltar, pelo nome
+export function dadosDoBanco(conta) {
+  const d = (conta && conta.detalhes) || {};
+  const peloNome = detectar(conta && conta.nome);
+  const sub = String(d.subtipo || conta.subtipo || "").toUpperCase();
+  let tipo = sub === "TREASURY" ? (peloNome.tipo && peloNome.tipo.startsWith("tesouro") ? peloNome.tipo : "tesouro_selic") : SUBTIPO_PLUGGY[sub] || peloNome.tipo || "outro";
+  const idx = INDEXADOR_PLUGGY[String(d.indexador || "").toUpperCase()] || (d.taxa_fixa != null && !d.indexador ? "pre" : null) || peloNome.indexador || tipoDe(tipo).indexador || null;
+  let taxa = null;
+  if (idx === "cdi" && d.percentual != null) taxa = `${taxaBR(d.percentual)}% do CDI${d.taxa_fixa ? ` + ${taxaBR(d.taxa_fixa)}%` : ""}`;
+  else if (idx === "ipca" && d.taxa_fixa != null) taxa = `IPCA + ${taxaBR(d.taxa_fixa)}%`;
+  else if (idx === "pre" && d.taxa_fixa != null) taxa = `${taxaBR(d.taxa_fixa)}% ao ano`;
+  else if (idx === "selic" && d.taxa_fixa) taxa = `Selic + ${taxaBR(d.taxa_fixa)}%`;
+  return { tipo, indexador: idx, taxa: taxa || peloNome.taxa || null, vencimento: conta.vencimento || peloNome.vencimento || null };
+}
+
+// Quão parecido um investimento daqui é com uma posição do banco (0 = nada em comum): mesmo vencimento, mesmo tipo,
+// a taxa do banco no nome ou na taxa daqui, palavras do nome em comum e o saldo perto do último informado
+export function parecenca(inv, conta) {
+  const b = dadosDoBanco(conta);
+  const palavras = (t) => new Set(semAcento(t).replace(/[^a-z0-9]+/g, " ").split(" ").filter((w) => w.length >= 3 && !/^\d+$/.test(w)));
+  let p = 0;
+  if (inv.vencimento && b.vencimento && inv.vencimento === b.vencimento) p += 3;
+  else if (inv.vencimento && b.vencimento && inv.vencimento.slice(0, 4) === b.vencimento.slice(0, 4)) p += 1;
+  if (inv.tipo && inv.tipo === b.tipo) p += 2;
+  const d = conta.detalhes || {};
+  const textoInv = `${inv.nome} ${inv.taxa || ""}`.replace(",", ".");
+  const numeros = [d.percentual, d.taxa_fixa].filter((v) => v != null).map((v) => String(Number(v)));
+  if (numeros.some((n) => new RegExp(`(^|[^\\d.])${n.replace(".", "\\.")}(?![\\d])`).test(textoInv))) p += 2;
+  const a = palavras(inv.nome), c = palavras(`${conta.nome || ""} ${d.emissor || ""}`);
+  const comum = [...a].filter((w) => c.has(w)).length;
+  if (comum) p += Math.min(3, comum * 1.5);
+  const ultimo = registroAte(inv, "9999-12");
+  if (ultimo && Number(ultimo.saldo) > 0 && Number(conta.saldo) > 0 && Math.abs(Number(ultimo.saldo) - Number(conta.saldo)) / Number(conta.saldo) < 0.1) p += 1;
+  return p;
+}
+
+// Para cada posição do banco ainda não ligada, o investimento daqui mais parecido (um para um, do par mais parecido
+// para o menos); sem um parecido o bastante, fica sem sugestão (vira um investimento novo)
+export function sugerirLigacoes(posicoes, lista) {
+  const livres = lista.filter((inv) => !inv.banco);
+  const pares = posicoes.flatMap((c) => livres.map((inv) => ({ c: c.id, inv: inv.id, p: parecenca(inv, c) }))).filter((x) => x.p >= 4).sort((a, b) => b.p - a.p);
+  const r = new Map(), usados = new Set();
+  for (const x of pares) if (!r.has(x.c) && !usados.has(x.inv)) { r.set(x.c, x.inv); usados.add(x.inv); }
+  return r;
+}
+
+// Os investimentos daqui com os meses que o banco tem: saldo de cada mês (a última leitura do mês) e o aplicado e o
+// resgatado do mês pelas aplicações e resgates do banco. O rendimento sai da diferença, como nos outros. Os meses de
+// antes da ligação (e os que o banco não tem) ficam como estão. mudou: se alguma coisa mudou (para gravar).
+export function aplicarBanco(lista, bancos) {
+  if (!bancos || !Array.isArray(lista)) return { lista: lista || [], mudou: false };
+  const contas = new Map((bancos.contas || []).filter((c) => c.tipo === "investimento").map((c) => [c.id, c]));
+  let mudou = false;
+  const nova = lista.map((inv) => {
+    const conta = inv.banco && contas.get(inv.banco);
+    if (!conta) return inv;
+    const meses = new Map((bancos.posicoes || []).filter((x) => x.conta_id === conta.id).map((x) => [x.mes, x]));
+    // Sem posição gravada ainda (tabela nova ou primeira leitura do mês): a leitura de agora vale para o mês dela
+    const agora = String(conta.atualizado_em || "").slice(0, 10);
+    if (conta.saldo != null && /^\d{4}-\d{2}/.test(agora) && !meses.has(agora.slice(0, 7))) meses.set(agora.slice(0, 7), { mes: agora.slice(0, 7), saldo: Number(conta.saldo), data: agora });
+    if (!meses.size) return inv;
+    const movs = (bancos.movimentos || []).filter((m) => m.conta_id === conta.id);
+    const novoMeses = { ...(inv.meses || {}) };
+    let mexeu = false;
+    for (const [mes, x] of meses) {
+      const doMes = movs.filter((m) => m.data && m.data.startsWith(mes));
+      const aplicado = centavos(doMes.filter((m) => m.valor > 0).reduce((t, m) => t + Number(m.valor), 0));
+      // Imposto não é resgate: diminui o saldo e entra como rendimento a menos
+      const resgatado = centavos(doMes.filter((m) => m.valor < 0 && m.categoria !== "Imposto").reduce((t, m) => t - Number(m.valor), 0));
+      const reg = { data: String(x.data).slice(0, 10), saldo: centavos(Number(x.saldo)), banco: true };
+      if (aplicado) reg.aplicado = aplicado;
+      if (resgatado) reg.resgatado = resgatado;
+      if (JSON.stringify(novoMeses[mes] || null) !== JSON.stringify(reg)) { novoMeses[mes] = reg; mexeu = true; }
+    }
+    if (!mexeu) return inv;
+    mudou = true;
+    return { ...inv, meses: novoMeses };
+  });
+  return { lista: nova, mudou };
+}
+
 // ---------------------------------------------------------------- cálculos
 const mesesDe = (inv) => Object.keys((inv && inv.meses) || {}).filter((k) => /^\d{4}-\d{2}$/.test(k)).sort();
 // Último registro com saldo até o mês (inclusive)
@@ -192,7 +283,10 @@ export function serieMensal(lista, ate, n = 12) {
 // De quem é cada investimento: só do dono do painel (conta pessoal), conjunto dos dois (conta do casal) ou só da outra
 // pessoa do casal. doOutro: { nome, lista } os conjuntos cadastrados no painel da outra pessoa, que aparecem aqui só
 // para ver (os saldos deles são atualizados no painel dela).
-export function desenharInvestimentosPessoais({ raiz, lista: inicial = [], nomeDono = "", nomeCurto = "", salvar, lancarGasto = null, lancarEntrada = null, contas = () => [], doOutro = null }) {
+// bancos(): os bancos conectados de quem é o painel ({ conexoes, contas, movimentos, posicoes }, ou null); foraDoBanco()
+// e aoDeixarFora(ids): as posições do banco que a pessoa preferiu não acompanhar.
+export function desenharInvestimentosPessoais({ raiz, lista: inicial = [], nomeDono = "", nomeCurto = "", salvar, lancarGasto = null, lancarEntrada = null, contas = () => [], doOutro = null,
+  bancos = () => null, foraDoBanco = () => [], aoDeixarFora = null }) {
   let lista = Array.isArray(inicial) ? inicial : [];
   const outroCurto = (doOutro && doOutro.nome) || "";
   const deFora = ((doOutro && doOutro.lista) || []).map((inv) => ({ ...inv, somenteLeitura: true }));
@@ -215,6 +309,103 @@ export function desenharInvestimentosPessoais({ raiz, lista: inicial = [], nomeD
   };
 
   const novoId = () => `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+  // --- posições do banco (Open Finance)
+  const posicoesBanco = () => { const b = bancos(); return b ? (b.contas || []).filter((c) => c.tipo === "investimento") : []; };
+  const posicaoDe = (inv) => (inv && inv.banco ? posicoesBanco().find((c) => c.id === inv.banco) || null : null);
+  const bancoDaPosicao = (c) => { const b = bancos(); return nomeConexao(b && (b.conexoes || []).find((x) => x.id === c.conexao_id)); };
+  const pendentesBanco = () => {
+    const ligadas = new Set(lista.map((inv) => inv.banco).filter(Boolean)), fora = new Set(foraDoBanco() || []);
+    return posicoesBanco().filter((c) => Number(c.saldo) > 0 && !ligadas.has(c.id) && !fora.has(c.id));
+  };
+  const quando = (ts) => { const d = new Date(ts); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
+  function avisoBanco() {
+    if (!posicoesBanco().length) return "";
+    const pend = pendentesBanco();
+    const ligados = lista.filter((inv) => posicaoDe(inv));
+    const b = bancos();
+    const lida = ((b && b.conexoes) || []).map((c) => c.sincronizado_em).filter(Boolean).sort().at(-1);
+    if (pend.length) {
+      const total = pend.reduce((t, c) => t + Number(c.saldo || 0), 0);
+      return `<section class="panel inv-banco-aviso"><p><b>${pend.length} ${pend.length === 1 ? "investimento do banco ainda não está" : "investimentos do banco ainda não estão"} aqui</b> (${brl(total)}, pelo Open Finance). Ligue cada um ao investimento daqui que é o mesmo, ou cadastre como novo: depois, os saldos se atualizam sozinhos.</p>
+        <button type="button" class="btn" data-inv-banco>Conferir e ligar</button></section>`;
+    }
+    return ligados.length ? `<p class="sub inv-banco-linha">${ligados.length} ${ligados.length === 1 ? "investimento atualizado" : "investimentos atualizados"} pelo banco (Open Finance)${lida ? `, última leitura em ${esc(quando(lida))}` : ""}. <button type="button" class="btn-link" data-inv-banco>Ver as ligações</button></p>` : "";
+  }
+
+  function abrirBanco() {
+    const form = $("#form-inv-banco");
+    const pos = posicoesBanco().filter((c) => Number(c.saldo) > 0 || lista.some((inv) => inv.banco === c.id));
+    const fora = new Set(foraDoBanco() || []);
+    const sugestao = sugerirLigacoes(pendentesBanco(), lista);
+    // De quem é o dinheiro dos novos: a conta mais usada nos investimentos do mesmo banco (senão, a pessoal)
+    const cs = contas();
+    form.elements.conta.innerHTML = cs.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("");
+    const usadas = lista.map((inv) => contaDe(inv)).reduce((m, k) => m.set(k, (m.get(k) || 0) + 1), new Map());
+    const maisUsada = [...usadas.entries()].sort((a, b) => b[1] - a[1])[0];
+    form.elements.conta.value = maisUsada && cs.some((c) => c.id === maisUsada[0]) ? maisUsada[0] : "pessoal";
+    form.querySelector("[data-campo-conta-banco]").hidden = cs.length < 2;
+    $("#lista-inv-banco").innerHTML = pos.sort((a, b) => Number(b.saldo) - Number(a.saldo)).map((c) => {
+      const d = dadosDoBanco(c);
+      const atual = lista.find((inv) => inv.banco === c.id);
+      const escolhido = atual ? atual.id : sugestao.get(c.id) || (fora.has(c.id) ? "fora" : "novo");
+      // Os investimentos daqui ainda sem ligação, os mais parecidos primeiro
+      const livres = lista.filter((inv) => !inv.banco || inv.banco === c.id).map((inv) => ({ inv, p: parecenca(inv, c) })).sort((a, b) => b.p - a.p);
+      const det = [bancoDaPosicao(c), tipoDe(d.tipo).nome, d.taxa, d.vencimento ? `vence em ${dataBR(d.vencimento)}` : ""].filter(Boolean).map(esc).join(" · ");
+      return `<tr data-id="${esc(c.id)}"><td>${esc(c.nome || "Investimento")}<div class="sub">${det}</div></td><td class="r num">${brl(c.saldo)}</td>
+        <td><select data-ligar aria-label="Ligar ${esc(c.nome || "investimento")} a"><option value="novo"${escolhido === "novo" ? " selected" : ""}>Cadastrar como novo</option><option value="fora"${escolhido === "fora" ? " selected" : ""}>Não acompanhar</option>
+          <optgroup label="É o mesmo que">${livres.map(({ inv, p }) => `<option value="${esc(inv.id)}"${escolhido === inv.id ? " selected" : ""}>${esc(inv.nome)}${p >= 4 ? "" : ` (${n2(saldoEm(inv, mesAtual))})`}</option>`).join("")}</optgroup></select></td></tr>`;
+    }).join("");
+    $("#erro-inv-banco").hidden = true;
+    avisarSobras();
+    $("#dlg-inv-banco").showModal();
+  }
+  // Os investimentos daqui do mesmo banco que ficariam sem ligação (um resumo como "Restante de..." conta em dobro)
+  function avisarSobras() {
+    const escolhidos = new Set([...document.querySelectorAll("#lista-inv-banco [data-ligar]")].map((s) => s.value));
+    const nomesBancos = new Set(posicoesBanco().map((c) => semAcento(bancoDaPosicao(c))));
+    const sobras = lista.filter((inv) => !escolhidos.has(inv.id) && saldoEm(inv, mesAtual) > 0 && (!inv.banco || !posicaoDe(inv))
+      && inv.instituicao && [...nomesBancos].some((n) => n && (semAcento(inv.instituicao).includes(n) || n.includes(semAcento(inv.instituicao)))));
+    const el = $("#dica-inv-banco-sobra");
+    el.hidden = !sobras.length;
+    el.textContent = sobras.length ? `Continuam com o saldo informado à mão (sem ligação): ${sobras.map((inv) => inv.nome).join("; ")}. Se algum deles já está no banco com outro nome, ligue acima; se era um resumo (ex.: "Restante de..."), apague-o depois em Editar para não contar em dobro.` : "";
+  }
+  async function salvarBanco(e) {
+    e.preventDefault();
+    const form = e.target;
+    const falha = (t) => { $("#erro-inv-banco").textContent = t; $("#erro-inv-banco").hidden = false; };
+    const linhas = [...form.querySelectorAll("#lista-inv-banco tr")].map((tr) => ({ id: tr.dataset.id, valor: tr.querySelector("[data-ligar]").value }));
+    const usados = linhas.filter((l) => l.valor !== "novo" && l.valor !== "fora").map((l) => l.valor);
+    if (new Set(usados).size !== usados.length) return falha("O mesmo investimento daqui foi escolhido para duas posições do banco. Cada um liga com uma só.");
+    const pos = new Map(posicoesBanco().map((c) => [c.id, c]));
+    const conta = form.elements.conta.value && form.elements.conta.value !== "pessoal" ? form.elements.conta.value : null;
+    // Primeiro desliga o que mudou de lugar; depois liga e cadastra
+    const desligar = new Set(linhas.map((l) => l.id));
+    let nova = lista.map((inv) => (inv.banco && desligar.has(inv.banco) && !linhas.some((l) => l.id === inv.banco && l.valor === inv.id) ? { ...inv, banco: null } : inv));
+    const fora = new Set((foraDoBanco() || []).filter((id) => !desligar.has(id)));
+    for (const l of linhas) {
+      const c = pos.get(l.id), d = dadosDoBanco(c);
+      if (l.valor === "fora") fora.add(l.id);
+      else if (l.valor === "novo") {
+        if (nova.some((inv) => inv.banco === l.id)) continue;
+        nova.push({ id: novoId(), meses: {}, criado: hojeISO(), nome: String(c.nome || "Investimento").slice(0, 120), tipo: d.tipo, instituicao: bancoDaPosicao(c).slice(0, 60),
+          indexador: d.indexador, taxa: d.taxa, vencimento: d.vencimento, liquidez: null, conta, banco: l.id });
+      } else nova = nova.map((inv) => (inv.id === l.valor ? { ...inv, banco: l.id, vencimento: inv.vencimento || d.vencimento, taxa: inv.taxa || d.taxa, indexador: inv.indexador || d.indexador } : inv));
+    }
+    nova = aplicarBanco(nova, bancos()).lista;
+    const botao = form.querySelector("[type=submit]");
+    botao.disabled = true;
+    try {
+      if (aoDeixarFora) await aoDeixarFora([...fora]);
+      const n = nova.filter((inv) => inv.banco).length;
+      await gravar(nova, `Pronto: ${n} ${n === 1 ? "investimento atualizado" : "investimentos atualizados"} pelo banco.`);
+      $("#dlg-inv-banco").close();
+    } catch (err) {
+      falha("Não foi possível salvar: " + err.message);
+    } finally {
+      botao.disabled = false;
+    }
+  }
 
   async function gravar(nova, aviso) {
     lista = (await salvar(nova)) || nova;
@@ -286,17 +477,21 @@ export function desenharInvestimentosPessoais({ raiz, lista: inicial = [], nomeD
       const t = tipoDe(inv.tipo), s = saldoEm(inv, mes), rd = rendeuNoMes(inv, mes), reg = registroAte(inv, mes);
       const det = [t.nome, inv.instituicao, inv.taxa || INDEXADORES[inv.indexador], inv.vencimento ? `vence em ${dataBR(inv.vencimento)}` : "", t.isento ? "isento de IR" : ""].filter(Boolean).map(esc).join(" · ");
       const dono = todas.length > 1 ? ` <span class="chip inv-dono inv-dono-${contaDe(inv) === "casal" ? "casal" : contaDe(inv) === "pessoal" ? "eu" : "outro"}">${esc(contaDe(inv) === "casal" ? "Conjunto" : nomeConta(contaDe(inv)))}</span>` : "";
-      const acoes = inv.somenteLeitura ? `<div class="sub">cadastrado no painel de ${esc(outroCurto)}: os saldos são atualizados lá</div>`
+      const pb = inv.somenteLeitura ? null : posicaoDe(inv);
+      const doBanco = pb || (inv.somenteLeitura && inv.banco && reg && reg.banco) ? ' <span class="chip inv-do-banco" title="Saldo lido do banco pelo Open Finance">banco</span>' : "";
+      const acoes = inv.somenteLeitura ? `<div class="sub">cadastrado no painel de ${esc(outroCurto)}: ${inv.banco ? "o saldo vem do banco" : "os saldos são atualizados lá"}</div>`
+        : pb ? `<div class="acoes-lanc inv-acoes"><span class="sub">saldo do banco${pb.atualizado_em ? `, lido em ${esc(quando(pb.atualizado_em))}` : ""}${pb.detalhes && pb.detalhes.bruto != null && pb.detalhes.bruto !== Number(pb.saldo) ? ` · bruto ${esc(brl(pb.detalhes.bruto))}` : ""}</span><button type="button" class="btn-link" data-inv-editar="${esc(inv.id)}">Editar</button></div>`
         : `<div class="acoes-lanc inv-acoes"><button type="button" class="btn-link" data-inv-aplicar="${esc(inv.id)}">Aplicar</button>${s > 0 ? `<button type="button" class="btn-link" data-inv-resgatar="${esc(inv.id)}">Resgatar</button>` : ""}<button type="button" class="btn-link" data-inv-editar="${esc(inv.id)}">Editar</button></div>`;
-      return `<tr class="${s > 0 ? "" : "inv-zerado"}"><td>${esc(inv.nome)}${dono}<div class="sub">${det}</div>${reg && reg.mes < mes ? `<div class="sub">saldo de ${rotuloMes(reg.mes)}</div>` : ""}
+      return `<tr class="${s > 0 ? "" : "inv-zerado"}"><td>${esc(inv.nome)}${dono}${doBanco}<div class="sub">${det}</div>${reg && reg.mes < mes ? `<div class="sub">saldo de ${rotuloMes(reg.mes)}</div>` : ""}
           ${acoes}</td>
         <td class="r num">${n2(s)}</td><td class="r num">${rd == null ? '<span class="muted">—</span>' : rendeuTexto(rd)}</td></tr>`;
     };
     raiz.innerHTML = `
       <header class="top">
         <div><div class="label">Investimentos individuais</div><h1>${esc(nomeDono || "Seus investimentos")}</h1></div>
-        <div class="acoes"><button type="button" class="btn" data-inv-novo>Novo investimento</button>${lista.length ? '<button type="button" class="btn sec" data-inv-saldos>Atualizar saldos</button>' : ""}</div>
+        <div class="acoes"><button type="button" class="btn" data-inv-novo>Novo investimento</button>${lista.some((inv) => !posicaoDe(inv)) ? '<button type="button" class="btn sec" data-inv-saldos>Atualizar saldos</button>' : ""}</div>
       </header>
+      ${avisoBanco()}
       ${filtros}
       ${!vis.length ? `<section class="panel"><p style="margin:0">${T.length ? "Nenhum investimento nesta conta. Em Novo investimento, escolha a conta (de quem é o dinheiro)." : `Cadastre cada investimento (CDB, LCI, LCA, Tesouro, fundos, previdência, ações, cripto...) com o saldo de hoje. Todo mês, em <b>Atualizar saldos</b>, você informa os saldos novos e o painel mostra quanto rendeu, a parte de cada tipo e os próximos vencimentos.`}</p></section>` : `
       <div class="fech-kpis inv-kpis">
@@ -381,6 +576,10 @@ export function desenharInvestimentosPessoais({ raiz, lista: inicial = [], nomeD
     form.elements.liquidez.value = inv && inv.liquidez ? inv.liquidez : "";
     preencherContas(form, inv ? inv.conta : filtro !== "tudo" ? filtro : null);
     form.querySelector("[data-so-novo]").hidden = !!inv;
+    const pb = posicaoDe(inv);
+    form.querySelector("[data-campo-banco]").hidden = !(inv && inv.banco);
+    form.elements.pelo_banco.checked = !!(inv && inv.banco);
+    $("#rotulo-inv-banco").textContent = pb ? `Atualizar o saldo pelo banco (${bancoDaPosicao(pb)}: ${pb.nome || "investimento"})` : "Atualizar o saldo pelo banco (Open Finance)";
     form.elements.data.value = hojeISO();
     $("#btn-apagar-investimento").hidden = !inv;
     $("#erro-investimento").hidden = true;
@@ -404,6 +603,8 @@ export function desenharInvestimentosPessoais({ raiz, lista: inicial = [], nomeD
       indexador: form.elements.indexador.value || null, taxa: form.elements.taxa.value.trim().slice(0, 60) || null, vencimento: form.elements.vencimento.value || null,
       liquidez: ["diaria", "vencimento"].includes(form.elements.liquidez.value) ? form.elements.liquidez.value : null,
       conta: form.elements.conta.value && form.elements.conta.value !== "pessoal" ? form.elements.conta.value : null };
+    // Desligar do banco: o histórico fica; daqui em diante, o saldo volta a ser informado à mão
+    if (antigo && antigo.banco && !form.elements.pelo_banco.checked) inv.banco = null;
     let gasto = null;
     if (!antigo) {
       const saldo = numeroDigitado(form.elements.saldo.value);
@@ -509,7 +710,7 @@ export function desenharInvestimentosPessoais({ raiz, lista: inicial = [], nomeD
     const mes = form.elements.mes.value || mesAtual;
     // Fora da lista: o que já tinha sido resgatado todo antes do mês (dá para informar meses anteriores ao cadastro)
     const fechado = (inv) => { const r = registroAte(inv, somarMes(mes, -1)); return r && Number(r.saldo) === 0 && !(inv.meses || {})[mes]; };
-    const visiveis = lista.filter((inv) => !fechado(inv));
+    const visiveis = lista.filter((inv) => !fechado(inv) && !posicaoDe(inv));
     $("#lista-inv-saldos").innerHTML = visiveis.map((inv) => {
       const r = (inv.meses || {})[mes] || {};
       const ant = registroAte(inv, somarMes(mes, -1));
@@ -565,6 +766,8 @@ export function desenharInvestimentosPessoais({ raiz, lista: inicial = [], nomeD
   $("#btn-apagar-investimento").addEventListener("click", apagarInvestimento);
   $("#form-inv-movimento").addEventListener("submit", salvarMovimento);
   $("#form-inv-saldos").addEventListener("submit", salvarSaldos);
+  $("#form-inv-banco").addEventListener("submit", salvarBanco);
+  $("#lista-inv-banco").addEventListener("change", avisarSobras);
   $("#form-inv-saldos").elements.mes.addEventListener("change", desenharSaldos);
   // "toggle" não sobe pela página: escuta na captura para lembrar quais grupos estão abertos
   raiz.addEventListener("toggle", (e) => {
@@ -577,6 +780,7 @@ export function desenharInvestimentosPessoais({ raiz, lista: inicial = [], nomeD
     if (!b) return;
     if (b.matches("[data-inv-novo]")) abrirInvestimento(null);
     else if (b.matches("[data-inv-saldos]")) abrirSaldos();
+    else if (b.matches("[data-inv-banco]")) abrirBanco();
     else if (b.dataset.invEditar) abrirInvestimento(b.dataset.invEditar);
     else if (b.dataset.invAplicar) abrirMovimento(b.dataset.invAplicar, "aplicar");
     else if (b.dataset.invResgatar) abrirMovimento(b.dataset.invResgatar, "resgatar");

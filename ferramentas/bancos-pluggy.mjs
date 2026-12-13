@@ -1,7 +1,7 @@
 // Rotina dos bancos conectados (executada pelo GitHub Actions, duas vezes por dia).
 // Para cada conexão cadastrada no site (tabela bancos_conexoes), lê no Pluggy (Open Finance, pelo Meu Pluggy) os
-// saldos das contas, os cartões, os investimentos e o extrato, e grava no Supabase (bancos_contas e
-// bancos_movimentos). As chaves ficam só nos secrets do GitHub; o site nunca as vê.
+// saldos das contas, os cartões, os investimentos (com as aplicações e os resgates de cada um) e o extrato, e grava no
+// Supabase (bancos_contas, bancos_movimentos e bancos_posicoes, o saldo de cada investimento em cada mês). As chaves ficam só nos secrets do GitHub; o site nunca as vê.
 // O repositório e o log são públicos: o log mostra só contagens, nunca nomes, descrições ou valores.
 //
 // Teste local, sem Pluggy e sem banco:  node ferramentas/bancos-pluggy.mjs --teste
@@ -45,8 +45,19 @@ export function linhaConta(a, conexao) {
   };
 }
 
-// Investimento do Pluggy → linha de bancos_contas (tipo investimento)
+// Investimento do Pluggy → linha de bancos_contas (tipo investimento). saldo: o líquido (balance, já sem o imposto e
+// as taxas que o banco desconta no resgate); o bruto e o que o banco sabe do título ficam em detalhes. Resgatado todo
+// (TOTAL_WITHDRAWAL): saldo zero.
 export function linhaInvestimento(i, conexao) {
+  const zerado = String(i.status || "").toUpperCase() === "TOTAL_WITHDRAWAL";
+  const numero = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+  const detalhes = Object.fromEntries(Object.entries({
+    tipo: texto(i.type, 30), subtipo: texto(i.subtype, 40), emissor: texto(i.issuer, 80), codigo: texto(i.code, 40),
+    indexador: texto(i.rateType, 20), percentual: numero(i.rate), taxa_fixa: numero(i.fixedAnnualRate),
+    bruto: centavos(i.amount), impostos: centavos((Number(i.taxes) || 0) + (Number(i.taxes2) || 0)) || null,
+    aplicado: centavos(i.amountOriginal), resgatavel: centavos(i.amountWithdrawal),
+    emissao: diaIso(i.issueDate), carencia: diaIso(i.gracePeriodDate), situacao: texto(i.status, 20),
+  }).filter(([, v]) => v != null));
   return {
     id: String(i.id),
     conexao_id: conexao.id,
@@ -55,12 +66,45 @@ export function linhaInvestimento(i, conexao) {
     subtipo: texto(i.subtype || i.type, 40),
     nome: texto(i.name, 80),
     final: null,
-    saldo: centavos(i.balance ?? i.amount),
+    saldo: zerado ? 0 : centavos(i.balance ?? i.amount),
     limite: null,
     limite_disponivel: null,
     vencimento: diaIso(i.dueDate),
     dados_em: i.date || null,
+    detalhes,
     atualizado_em: new Date().toISOString(),
+  };
+}
+
+// Mês de hoje no horário de Brasília (a rotina das 19h roda às 22h UTC: no último dia do mês ainda é o mesmo mês)
+export const mesBrasilia = (agora = new Date()) => new Date(agora.getTime() - 3 * 36e5).toISOString().slice(0, 7);
+
+// Posição do investimento no mês → linha de bancos_posicoes (uma por investimento e mês; a última leitura do mês fica)
+export function linhaPosicao(inv, agora = new Date()) {
+  return { conta_id: inv.id, mes: mesBrasilia(agora), perfil_id: inv.perfil_id, saldo: inv.saldo ?? 0,
+    data: new Date(agora.getTime() - 3 * 36e5).toISOString().slice(0, 10) };
+}
+
+// Movimento de um investimento (aplicação, resgate, imposto...) → linha de bancos_movimentos, ligada ao investimento.
+// valor positivo = entrou no investimento (aplicação), negativo = saiu (resgate, imposto, amortização, rendimento pago).
+const NOME_MOV_INV = { BUY: "Aplicação", SELL: "Resgate", TAX: "Imposto", TRANSFER: "Transferência", INTEREST: "Rendimento pago", AMORTIZATION: "Amortização" };
+export function linhaMovimentoInvestimento(t, inv) {
+  if (!t || !t.id) return null;
+  const tipo = String(t.type || "").toUpperCase();
+  const bruto = Math.abs(Number(t.amount ?? t.netAmount ?? (Number(t.value) * Number(t.quantity))));
+  if (!Number.isFinite(bruto) || bruto === 0) return null;
+  const entra = t.movementType ? String(t.movementType).toUpperCase() === "CREDIT" : tipo === "BUY";
+  const nome = NOME_MOV_INV[tipo] || "Movimento";
+  return {
+    id: String(t.id),
+    conta_id: inv.id,
+    perfil_id: inv.perfil_id,
+    data: diaIso(t.date || t.tradeDate),
+    descricao: texto(t.description, 200) || nome,
+    descricao_banco: texto(t.description, 200),
+    valor: centavos(entra ? bruto : -bruto),
+    categoria: nome,
+    saldo_apos: null,
   };
 }
 
@@ -108,7 +152,7 @@ async function entrarPluggy() {
   apiKey = (await r.json()).apiKey;
 }
 
-// Lista paginada por número de página (contas e investimentos)
+// Lista paginada por número de página (contas, investimentos e as aplicações e resgates de cada investimento)
 async function todasAsPaginas(caminho) {
   const itens = [];
   for (let pagina = 1; pagina <= 50; pagina++) {
@@ -148,13 +192,26 @@ async function rest(caminho, opcoes = {}) {
 }
 
 // Grava (ou atualiza) em lotes. As colunas que não vêm no lote ficam como estão (o "revisado" dos movimentos).
-async function gravar(tabela, linhas) {
+async function gravar(tabela, linhas, chave = "id") {
   for (let i = 0; i < linhas.length; i += 500) {
-    await rest(`${tabela}?on_conflict=id`, {
+    await rest(`${tabela}?on_conflict=${chave}`, {
       method: "POST",
       headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify(linhas.slice(i, i + 500)),
     });
+  }
+}
+
+// Tabela das posições mensais criada depois das outras: sem ela, a rotina segue (só sem o histórico)
+let semPosicoes = false;
+async function gravarPosicoes(linhas) {
+  if (semPosicoes) return;
+  try {
+    await gravar("bancos_posicoes", linhas, "conta_id,mes");
+  } catch (e) {
+    if (!/bancos_posicoes/.test(e.message)) throw e;
+    semPosicoes = true;
+    console.log("::warning::Falta a tabela bancos_posicoes: rode de novo supabase/schema.sql (os saldos mês a mês dos investimentos não foram gravados).");
   }
 }
 
@@ -165,16 +222,20 @@ async function sincronizar(conexao) {
   const item = await pluggy(`/items/${conexao.item_id}`);
   const contasPluggy = await todasAsPaginas(`/accounts?itemId=${conexao.item_id}`);
   const contas = contasPluggy.map((a) => linhaConta(a, conexao));
-  // Investimentos: nem todo banco manda; sem permissão ou sem o produto, segue sem eles
+  // Investimentos: nem todo banco manda; sem permissão ou sem o produto, segue sem eles. Os resgatados de todo só
+  // entram se já estavam no site (para o saldo ir a zero); os antigos, que nunca apareceram aqui, ficam de fora.
   let investimentos = [];
   try {
+    const conhecidos = new Set((await rest(`bancos_contas?conexao_id=eq.${conexao.id}&tipo=eq.investimento&select=id`)).map((x) => x.id));
     investimentos = (await todasAsPaginas(`/investments?itemId=${conexao.item_id}`))
-      .filter((i) => String(i.status || "ACTIVE").toUpperCase() !== "TOTAL_WITHDRAWAL")
+      .filter((i) => String(i.status || "ACTIVE").toUpperCase() !== "TOTAL_WITHDRAWAL" || conhecidos.has(String(i.id)))
       .map((i) => linhaInvestimento(i, conexao));
   } catch (e) {
     if (!e.status || e.status >= 500) throw e;
   }
   await gravar("bancos_contas", [...contas, ...investimentos]);
+  // Saldo de cada investimento no mês (o histórico mês a mês que a aba Investimentos usa)
+  if (investimentos.length) await gravarPosicoes(investimentos.map((i) => linhaPosicao(i)));
 
   const desde = diasAtras(conexao.sincronizado_em ? DIAS_SEGUINTES : DIAS_PRIMEIRA);
   let movimentos = 0;
@@ -182,6 +243,17 @@ async function sincronizar(conexao) {
     const linhas = (await transacoes(conta.id, desde)).map((t) => linhaMovimento(t, conta)).filter((l) => l && l.data);
     await gravar("bancos_movimentos", linhas);
     movimentos += linhas.length;
+  }
+  // Aplicações e resgates de cada investimento (sem o produto no banco, segue sem eles)
+  for (const inv of investimentos) {
+    try {
+      const linhas = (await todasAsPaginas(`/investments/${encodeURIComponent(inv.id)}/transactions?from=${desde}`))
+        .map((t) => linhaMovimentoInvestimento(t, inv)).filter((l) => l && l.data);
+      await gravar("bancos_movimentos", linhas);
+      movimentos += linhas.length;
+    } catch (e) {
+      if (!e.status || e.status >= 500) throw e;
+    }
   }
 
   const conector = item.connector && item.connector.name;
@@ -210,6 +282,17 @@ function teste() {
   checar("conta: saldo arredondado", conta.saldo === 1234.57 && conta.tipo === "conta");
   checar("cartão: limite e vencimento", cartao.tipo === "cartao" && cartao.limite_disponivel === 4200 && cartao.vencimento === "2026-11-10");
   checar("investimento", inv.tipo === "investimento" && inv.saldo === 10000);
+  const cdb = linhaInvestimento({ id: "i2", name: "CDB BANCO X", type: "FIXED_INCOME", subtype: "CDB", balance: 1050.4, amount: 1062.1, taxes: 11.7, rate: 110, rateType: "CDI", dueDate: "2028-03-06T00:00:00.000Z", issuer: "Banco X" }, conexao);
+  checar("investimento: líquido no saldo, bruto e taxa nos detalhes", cdb.saldo === 1050.4 && cdb.detalhes.bruto === 1062.1 && cdb.detalhes.percentual === 110 && cdb.detalhes.indexador === "CDI" && cdb.vencimento === "2028-03-06");
+  const resgatado = linhaInvestimento({ id: "i3", name: "LCA", type: "FIXED_INCOME", status: "TOTAL_WITHDRAWAL", balance: 500 }, conexao);
+  checar("investimento resgatado todo: saldo zero", resgatado.saldo === 0);
+  const pos = linhaPosicao(cdb, new Date("2026-12-01T01:00:00Z"));
+  checar("posição: mês de Brasília", pos.mes === "2026-11" && pos.data === "2026-11-30" && pos.saldo === 1050.4);
+  const aplic = linhaMovimentoInvestimento({ id: "m1", type: "BUY", amount: 1000, date: "2026-11-10T00:00:00.000Z" }, cdb);
+  const resg = linhaMovimentoInvestimento({ id: "m2", type: "SELL", amount: 300, date: "2026-11-20" }, cdb);
+  const ir = linhaMovimentoInvestimento({ id: "m3", type: "TAX", movementType: "DEBIT", amount: 12 }, cdb);
+  checar("aplicação positiva, resgate negativo", aplic.valor === 1000 && aplic.categoria === "Aplicação" && resg.valor === -300 && resg.conta_id === "i2");
+  checar("movimento sem data fica de fora", ir.data === null);
   checar("saída negativa", saida.valor === -50 && saida.data === "2026-11-03");
   checar("entrada positiva pelo tipo", entrada.valor === 20);
   checar("pendente fica de fora", pendente === null);

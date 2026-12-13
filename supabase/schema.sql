@@ -2125,8 +2125,24 @@ create table if not exists public.bancos_contas (
   atualizado_em     timestamptz not null default now()
 );
 create index if not exists bancos_contas_perfil_idx on public.bancos_contas (perfil_id);
+-- Investimentos: o que o banco sabe do título (tipo e subtipo do Pluggy, emissor, indexador, percentual e taxa fixa,
+-- valor bruto, impostos, valor aplicado, emissão, carência). O saldo é o líquido.
+alter table public.bancos_contas add column if not exists detalhes jsonb;
 
--- Extrato: um movimento por transação do banco (id: o do Pluggy). valor negativo = saída. Os pendentes não entram
+-- Saldo de cada investimento em cada mês (a última leitura do mês fica). Dá o histórico mês a mês da aba
+-- Investimentos, mesmo nos meses em que ninguém abriu o site.
+create table if not exists public.bancos_posicoes (
+  conta_id   text not null references public.bancos_contas (id) on delete cascade,
+  mes        text not null check (mes ~ '^\d{4}-\d{2}$'),
+  perfil_id  uuid not null references public.perfis (id) on delete cascade,
+  saldo      numeric(14, 2) not null,
+  data       date not null,
+  primary key (conta_id, mes)
+);
+create index if not exists bancos_posicoes_perfil_idx on public.bancos_posicoes (perfil_id);
+
+-- Extrato: um movimento por transação do banco (id: o do Pluggy). valor negativo = saída. Nos investimentos (conta_id
+-- de um investimento), as aplicações (positivas) e os resgates, impostos e amortizações (negativos). Os pendentes não entram
 -- (o banco troca o id quando confirma). revisado_em: quando passou pela importação do extrato no site.
 create table if not exists public.bancos_movimentos (
   id             text primary key,
@@ -2149,8 +2165,10 @@ create index if not exists bancos_movimentos_conta_data_idx on public.bancos_mov
 alter table public.bancos_conexoes enable row level security;
 alter table public.bancos_contas enable row level security;
 alter table public.bancos_movimentos enable row level security;
-revoke all on public.bancos_conexoes, public.bancos_contas, public.bancos_movimentos from anon, authenticated;
-grant select, insert, update, delete on public.bancos_conexoes, public.bancos_contas, public.bancos_movimentos to service_role;
+alter table public.bancos_posicoes enable row level security;
+revoke all on public.bancos_conexoes, public.bancos_contas, public.bancos_movimentos, public.bancos_posicoes from anon, authenticated;
+grant select, insert, update, delete on public.bancos_conexoes, public.bancos_contas, public.bancos_movimentos, public.bancos_posicoes to service_role;
+grant select on public.bancos_posicoes to authenticated;
 grant select, delete on public.bancos_conexoes to authenticated;
 grant insert (perfil_id, item_id, apelido) on public.bancos_conexoes to authenticated;
 grant update (apelido) on public.bancos_conexoes to authenticated;
@@ -2166,6 +2184,11 @@ create policy "conexoes do proprio perfil" on public.bancos_conexoes
 
 drop policy if exists "contas do proprio perfil" on public.bancos_contas;
 create policy "contas do proprio perfil" on public.bancos_contas
+  for select to authenticated
+  using (public.financas_acesso(perfil_id));
+
+drop policy if exists "posicoes do proprio perfil" on public.bancos_posicoes;
+create policy "posicoes do proprio perfil" on public.bancos_posicoes
   for select to authenticated
   using (public.financas_acesso(perfil_id));
 
