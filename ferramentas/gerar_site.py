@@ -246,18 +246,8 @@ def contato(selecionado=None):
     ufs = "\n".join(f"                  <option>{uf}</option>" for uf in UFS)
     return f"""
     <!-- ============ CONTATO ============ -->
-    <section class="contact bg-gray" id="contato">
-      <div class="container contact-grid">
-        <div class="contact-info">
-          <h2 class="section-title">Contato</h2>
-          <p>Para solicitar uma proposta técnica, clique em “Faça aqui seu orçamento” e preencha o formulário com os dados do serviço e do equipamento.</p>
-          <ul class="contact-list">
-            <li>{icon("mail")}<div><small>E-mail</small><a href="mailto:{EMAIL}" data-email>{EMAIL}</a></div></li>
-            <li>{icon("phone")}<div><small>WhatsApp</small><a href="https://wa.me/{WHATS}" data-whatsapp target="_blank" rel="noopener">{FONE}</a></div></li>
-            <li>{icon("badge")}<div><small>Responsável técnico</small>Marcos Zanette – Engenheiro Mecânico<br><span data-config="crea">{CREA}</span></div></li>
-          </ul>
-        </div>
-
+    <section class="contact bg-gray center" id="contato">
+      <div class="container">
         <!-- O formulário fica fechado até clicar no título; os links para #contato (botão Contato, Solicitar proposta)
              abrem ele (main.js). O envio grava o pedido na plataforma (Supabase), que manda o e-mail de alerta. -->
         <details class="quote" id="orcamento">
@@ -352,7 +342,6 @@ def footer(inicio):
       <div class="footer-grid">
         <div class="footer-brand">
           {logo(home)}
-          <p>Engenharia mecânica aplicada à manutenção, à segurança e à conformidade legal.</p>
         </div>
         <div>
           <h3>Projetos</h3>
@@ -589,21 +578,16 @@ def pagina_inicial():
         for ic, titulo, itens in EQUIPAMENTOS
     )
     casos = "\n".join(
-        f"""          <article class="resumo-bloco">
-            <h3>{titulo}</h3>
-            <p class="resumo-meta">{area} · {escopo}</p>
-            <p>{texto}</p>
-          </article>"""
+        f"""          <details class="case">
+            <summary>{titulo}</summary>
+            <div class="case-corpo">
+              <span class="case-tag">{area}</span>
+              <p class="case-escopo">{escopo}</p>
+              <p>{texto}</p>
+            </div>
+          </details>"""
         for area, titulo, escopo, texto in EXPERIENCIA
     )
-    faq_blocos = "\n".join(
-        f"""          <article class="resumo-bloco">
-            <h3>{p}</h3>
-            <p>{r}</p>
-          </article>"""
-        for p, r in FAQ_INICIO
-    )
-    perfil_itens = "\n".join(f"            <li>{i}</li>" for i in PERFIL_ITENS)
     ambientes = "\n".join(f"          <li>{a}</li>" for a in AMBIENTES)
     foto_equip = versao(foto("img/equipamentos.jpg", "img/servicos/insumos.jpg"))
 
@@ -674,22 +658,18 @@ def pagina_inicial():
     </section>
 
     <!-- ============ SOBRE O PROFISSIONAL ============ -->
-    <!-- Seções escuras em duas colunas: rótulo, título condensado em caixa alta e barra amarela à esquerda; blocos à direita. -->
+    <!-- Sobre e Experiência: fundo preto em duas colunas, título condensado em caixa alta e barra amarela. -->
     <section class="resumo" id="perfil">
       <div class="container resumo-grid">
         <div class="resumo-lado">
-          <p class="resumo-rotulo">Sobre o profissional</p>
-          <h2 class="resumo-titulo">Marcos Zanette</h2>
-          <p class="resumo-texto">Engenheiro Mecânico · <span data-config="crea">{CREA}</span></p>
-          <div class="resumo-anos"><strong>10</strong><span>Anos de atuação<br>na área</span></div>
+          <h2 class="resumo-titulo">Sobre o profissional</h2>
+          <p class="profile-name">Marcos Zanette</p>
+          <p class="profile-role">Engenheiro Mecânico · <span data-config="crea">{CREA}</span></p>
+          {checks(PERFIL_ITENS)}
+          <div class="years"><strong>10</strong><span>Anos de atuação<br>na área</span></div>
           <span class="resumo-barra" aria-hidden="true"></span>
         </div>
-        <div class="resumo-perfil">
-          {foto_perfil()}
-          <ul class="resumo-itens">
-{perfil_itens}
-          </ul>
-        </div>
+        {foto_perfil()}
       </div>
     </section>
 
@@ -698,33 +678,26 @@ def pagina_inicial():
     <section class="resumo resumo-divisa" id="experiencia">
       <div class="container resumo-grid">
         <div class="resumo-lado">
-          <p class="resumo-rotulo">Experiência</p>
-          <h2 class="resumo-titulo">Laudos, vistorias e pareceres técnicos</h2>
+          <h2 class="resumo-titulo">Experiência</h2>
           <p class="resumo-texto">Principais laudos, vistorias e pareceres técnicos já realizados.</p>
-          <h3 class="resumo-subrotulo">Ambientes de atuação</h3>
-          <ul class="resumo-chips">
+          <h3 class="subhead">Ambientes de atuação</h3>
+          <ul class="chips chips-ambientes">
 {ambientes}
           </ul>
           <span class="resumo-barra" aria-hidden="true"></span>
         </div>
-        <div class="resumo-blocos">
+        <div class="faq cases">
 {casos}
         </div>
       </div>
     </section>
 
     <!-- ============ PERGUNTAS FREQUENTES ============ -->
-    <section class="resumo resumo-divisa" id="duvidas">
-      <div class="container resumo-grid">
-        <div class="resumo-lado">
-          <p class="resumo-rotulo">Dúvidas</p>
-          <h2 class="resumo-titulo">Perguntas frequentes</h2>
-          <p class="resumo-texto">Não encontrou a sua dúvida? Fale direto com o engenheiro responsável.</p>
-          <a class="btn btn-primary" href="#contato">Falar com o engenheiro</a>
-          <span class="resumo-barra" aria-hidden="true"></span>
-        </div>
-        <div class="resumo-blocos">
-{faq_blocos}
+    <section class="center duvidas-curta" id="duvidas">
+      <div class="container">
+        <h2 class="section-title">Perguntas frequentes</h2>
+        <div class="faq">
+{faq(FAQ_INICIO)}
         </div>
       </div>
     </section>

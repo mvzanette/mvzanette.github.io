@@ -1084,11 +1084,11 @@ svg.i {
   padding: 36px 30px;
 }
 
-/* ---------- Seções escuras da página inicial (Sobre, Experiência, Perguntas)
-   Fundo preto, rótulo pequeno, título condensado em caixa alta, barra amarela
-   à esquerda e blocos com subtítulo em caixa alta à direita. ---------- */
+/* ---------- Sobre o profissional e Experiência (página inicial)
+   Fundo preto em duas colunas: título condensado em caixa alta e barra amarela
+   à esquerda; foto (Sobre) ou lista em sanfona branca (Experiência) à direita. ---------- */
 .resumo {
-  padding: 120px 0;
+  padding: 104px 0;
   background: #000;
   color: var(--white);
 }
@@ -1098,7 +1098,7 @@ svg.i {
 }
 
 .resumo-divisa .resumo-grid {
-  padding-top: 120px;
+  padding-top: 104px;
   background: linear-gradient(rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.14)) center top / calc(100% - 48px) 1px no-repeat;
 }
 
@@ -1109,19 +1109,12 @@ svg.i {
   align-items: start;
 }
 
-.resumo-lado {
-  position: sticky;
-  top: calc(var(--nav-h) + var(--stripe-h) + 40px);
-}
-
-.resumo-rotulo {
-  margin: 0 0 14px;
-  font-size: 1rem;
-  color: var(--white);
+#perfil .resumo-grid {
+  align-items: stretch;
 }
 
 .resumo-titulo {
-  margin: 0 0 36px;
+  margin: 0 0 32px;
   font: 700 clamp(2rem, 3.6vw, 2.9rem) / 1.04 var(--font-head);
   text-transform: uppercase;
   letter-spacing: 0.005em;
@@ -1132,109 +1125,58 @@ svg.i {
 .resumo-texto {
   max-width: 500px;
   font-size: 1.06rem;
-  line-height: 1.6;
   color: rgba(255, 255, 255, 0.9);
-  margin-bottom: 32px;
 }
 
 .resumo-barra {
   display: block;
   width: 40px;
   height: 5px;
-  margin-top: 72px;
+  margin-top: 64px;
   background: var(--yellow);
 }
 
-.resumo-anos {
-  display: inline-flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.resumo-anos strong {
-  font: 800 3.4rem/1 var(--font-head);
-  color: var(--yellow);
-}
-
-.resumo-anos span {
-  font: 700 0.85rem/1.3 var(--font-head);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.resumo-subrotulo {
-  margin: 8px 0 16px;
-  font: 700 0.9rem var(--font-body);
-  letter-spacing: 0.02em;
+.profile-name {
+  font: 800 clamp(1.6rem, 2.8vw, 2.1rem) var(--font-head);
   text-transform: uppercase;
   color: var(--white);
+  margin: 0 0 2px;
 }
 
-.resumo-chips {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+.profile-role {
+  color: rgba(255, 255, 255, 0.75);
+  margin-bottom: 30px;
 }
 
-.resumo-chips li {
-  padding: 8px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  font: 600 0.88rem var(--font-head);
-  letter-spacing: 0.03em;
-}
-
-.resumo-blocos {
-  display: grid;
-  gap: 52px;
-}
-
-.resumo-bloco h3,
-.resumo-itens li {
-  font: 700 1.04rem/1.35 var(--font-body);
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-  color: var(--white);
-}
-
-.resumo-bloco h3 {
-  margin: 0 0 10px;
-}
-
-.resumo-bloco p {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.resumo-bloco .resumo-meta {
-  margin: -2px 0 10px;
-  font: 600 0.8rem var(--font-head);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--yellow);
-}
-
-.resumo-perfil .profile-midia {
-  min-height: 0;
-  aspect-ratio: 4 / 3;
+.resumo .checks {
   margin-bottom: 36px;
 }
 
-.resumo-itens {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.resumo .ck circle {
+  fill: var(--yellow);
 }
 
-.resumo-itens li {
-  padding: 16px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+.resumo .ck path {
+  stroke: var(--black);
 }
 
-.resumo-itens li:first-child {
-  padding-top: 0;
+.years {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 26px;
+  background: var(--yellow);
+  color: var(--black);
+}
+
+.years strong {
+  font: 800 2.6rem/1 var(--font-head);
+}
+
+.years span {
+  font: 700 0.85rem/1.3 var(--font-head);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .profile-midia {
@@ -1250,6 +1192,63 @@ svg.i {
   height: 100%;
   object-fit: cover;
   object-position: 50% 18%;
+}
+
+.resumo .subhead {
+  margin: 40px 0 16px;
+  color: var(--white);
+}
+
+.chips-ambientes li {
+  padding: 10px 18px;
+  background: var(--white);
+  border-color: var(--gray-200);
+  border-left: 4px solid var(--yellow);
+  font-size: 0.95rem;
+  color: var(--graphite-900);
+}
+
+/* Experiência: mesma sanfona das perguntas frequentes */
+.faq.cases {
+  max-width: none;
+  margin: 0;
+}
+
+.case-corpo {
+  padding: 0 24px 22px;
+}
+
+.case-tag {
+  display: inline-block;
+  padding: 4px 10px;
+  margin-bottom: 10px;
+  background: var(--graphite-900);
+  color: var(--white);
+  font: 700 0.68rem var(--font-head);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.faq .case-corpo p {
+  margin: 0;
+  padding: 0;
+  font-size: 0.94rem;
+}
+
+.faq .case-corpo .case-escopo {
+  margin: 0 0 6px;
+  font: 600 0.88rem var(--font-head);
+  letter-spacing: 0.02em;
+  color: var(--graphite-700);
+}
+
+/* Perguntas frequentes da página inicial: mais compactas */
+.duvidas-curta {
+  padding: 72px 0;
+}
+
+.duvidas-curta .faq summary {
+  padding-block: 16px;
 }
 
 /* ---------- Perguntas frequentes ---------- */
@@ -1304,58 +1303,19 @@ svg.i {
   color: var(--muted);
 }
 
-/* ---------- Contato ---------- */
-
-.contact-grid {
-  display: grid;
-  grid-template-columns: 1fr 1.7fr;
-  gap: 64px;
-  align-items: start;
+/* ---------- Contato: só a barra "Faça aqui seu orçamento", que abre o formulário ---------- */
+.contact {
+  padding: 56px 0;
 }
 
-.contact-info p {
-  color: var(--muted);
+.contact .section-title {
+  margin-bottom: 0;
 }
 
-.contact-list {
-  list-style: none;
-  margin: 36px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 22px;
-}
-
-.contact-list li {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-}
-
-.contact-list svg {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  color: var(--graphite-900);
-  margin-top: 2px;
-}
-
-.contact-list small {
-  display: block;
-  font: 700 0.7rem var(--font-head);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--gray-500);
-}
-
-.contact-list a {
-  text-decoration: none;
-}
-
-.contact-list a:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--yellow);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+.contact .quote-form {
+  max-width: 960px;
+  margin: 36px auto 0;
+  text-align: left;
 }
 
 /* Orçamento: o formulário fica fechado; o título (no mesmo tamanho de "Contato") abre e fecha */
@@ -1515,21 +1475,21 @@ svg.i {
 .site-footer {
   background: var(--graphite-900);
   color: rgba(255, 255, 255, 0.7);
-  font-size: 0.93rem;
-  padding: 64px 0 28px;
+  font-size: 0.88rem;
+  padding: 40px 0 20px;
   border-top: 6px solid var(--yellow);
 }
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 1.4fr 1.2fr 1fr 1fr 1fr;
-  gap: 36px;
-  margin-bottom: 48px;
+  grid-template-columns: 1.1fr 1.3fr 1.1fr 0.9fr 0.9fr;
+  gap: 28px;
+  margin-bottom: 28px;
 }
 
 .site-footer .logo {
-  margin-bottom: 18px;
-  font-size: 1.7rem;
+  margin-bottom: 0;
+  font-size: 1.4rem;
   color: var(--white);
 }
 
@@ -1537,16 +1497,12 @@ svg.i {
   color: rgba(255, 255, 255, 0.6);
 }
 
-.footer-brand p {
-  max-width: 300px;
-}
-
 .site-footer h3 {
   font-size: 0.85rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--white);
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .site-footer ul {
@@ -1554,7 +1510,7 @@ svg.i {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
+  gap: 6px;
 }
 
 .site-footer a {
@@ -1566,7 +1522,7 @@ svg.i {
 }
 
 .footer-call {
-  margin-bottom: 14px;
+  margin-bottom: 8px;
   color: var(--white);
 }
 
@@ -1587,7 +1543,7 @@ svg.i {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 24px;
+  padding-top: 16px;
   border-top: 1px solid var(--graphite-700);
   font-size: 0.82rem;
 }
@@ -1800,7 +1756,6 @@ svg.i {
     grid-template-columns: 1fr;
   }
 
-  .contact-grid,
   .fleet-grid {
     grid-template-columns: 1fr;
     gap: 40px;
@@ -1814,12 +1769,18 @@ svg.i {
     grid-template-columns: 1fr;
   }
 
-  .resumo-lado {
-    position: static;
-  }
-
   .resumo-barra {
     margin-top: 40px;
+  }
+
+  .profile-midia {
+    order: -1;
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+  }
+
+  .profile-midia img {
+    object-position: 50% 15%;
   }
 
   .footer-grid {
@@ -1884,9 +1845,17 @@ svg.i {
   .svc-grid,
   .highlight-grid,
   .split,
-  .steps,
-  .footer-grid {
+  .steps {
     grid-template-columns: 1fr;
+  }
+
+  .footer-grid {
+    gap: 24px 16px;
+    font-size: 0.82rem;
+  }
+
+  .site-footer h3 {
+    font-size: 0.72rem;
   }
 
   .panel {
@@ -1904,7 +1873,7 @@ svg.i {
   }
 
   .resumo {
-    padding: 72px 0;
+    padding: 64px 0;
   }
 
   .resumo-divisa {
@@ -1912,7 +1881,7 @@ svg.i {
   }
 
   .resumo-divisa .resumo-grid {
-    padding-top: 72px;
+    padding-top: 64px;
     background-size: calc(100% - 32px) 1px;
   }
 
@@ -1920,16 +1889,20 @@ svg.i {
     gap: 40px;
   }
 
-  .resumo-blocos {
-    gap: 36px;
-  }
-
   .resumo-titulo {
     margin-bottom: 24px;
   }
 
-  .resumo-anos strong {
-    font-size: 2.8rem;
+  .years strong {
+    font-size: 2.1rem;
+  }
+
+  .duvidas-curta {
+    padding: 56px 0;
+  }
+
+  .contact {
+    padding: 44px 0;
   }
 }
 
