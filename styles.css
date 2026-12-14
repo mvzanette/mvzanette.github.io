@@ -1084,50 +1084,157 @@ svg.i {
   padding: 36px 30px;
 }
 
-/* ---------- Sobre o profissional (card com texto e foto) ---------- */
-.profile {
+/* ---------- Seções escuras da página inicial (Sobre, Experiência, Perguntas)
+   Fundo preto, rótulo pequeno, título condensado em caixa alta, barra amarela
+   à esquerda e blocos com subtítulo em caixa alta à direita. ---------- */
+.resumo {
+  padding: 120px 0;
+  background: #000;
+  color: var(--white);
+}
+
+.resumo-divisa {
+  padding-top: 0;
+}
+
+.resumo-divisa .resumo-grid {
+  padding-top: 120px;
+  background: linear-gradient(rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.14)) center top / calc(100% - 48px) 1px no-repeat;
+}
+
+.resumo-grid {
   display: grid;
-  grid-template-columns: 1.35fr 0.85fr;
-  background: var(--gray-100);
+  grid-template-columns: 1fr 1fr;
+  gap: 56px 96px;
+  align-items: start;
 }
 
-.profile-text {
-  padding: 56px;
+.resumo-lado {
+  position: sticky;
+  top: calc(var(--nav-h) + var(--stripe-h) + 40px);
 }
 
-.profile-name {
-  font: 800 clamp(1.6rem, 2.8vw, 2.1rem) var(--font-head);
+.resumo-rotulo {
+  margin: 0 0 14px;
+  font-size: 1rem;
+  color: var(--white);
+}
+
+.resumo-titulo {
+  margin: 0 0 36px;
+  font: 700 clamp(2rem, 3.6vw, 2.9rem) / 1.04 var(--font-head);
   text-transform: uppercase;
-  color: var(--graphite-900);
-  margin: 0 0 2px;
+  letter-spacing: 0.005em;
+  color: var(--white);
+  text-wrap: balance;
 }
 
-.profile-role {
-  color: var(--muted);
-  margin-bottom: 30px;
+.resumo-texto {
+  max-width: 500px;
+  font-size: 1.06rem;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 32px;
 }
 
-.profile .checks {
-  margin-bottom: 36px;
+.resumo-barra {
+  display: block;
+  width: 40px;
+  height: 5px;
+  margin-top: 72px;
+  background: var(--yellow);
 }
 
-.years {
+.resumo-anos {
   display: inline-flex;
   align-items: center;
-  gap: 18px;
-  padding: 16px 26px;
-  background: var(--yellow);
-  color: var(--black);
+  gap: 16px;
 }
 
-.years strong {
-  font: 800 2.6rem/1 var(--font-head);
+.resumo-anos strong {
+  font: 800 3.4rem/1 var(--font-head);
+  color: var(--yellow);
 }
 
-.years span {
+.resumo-anos span {
   font: 700 0.85rem/1.3 var(--font-head);
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+
+.resumo-subrotulo {
+  margin: 8px 0 16px;
+  font: 700 0.9rem var(--font-body);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--white);
+}
+
+.resumo-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.resumo-chips li {
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font: 600 0.88rem var(--font-head);
+  letter-spacing: 0.03em;
+}
+
+.resumo-blocos {
+  display: grid;
+  gap: 52px;
+}
+
+.resumo-bloco h3,
+.resumo-itens li {
+  font: 700 1.04rem/1.35 var(--font-body);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--white);
+}
+
+.resumo-bloco h3 {
+  margin: 0 0 10px;
+}
+
+.resumo-bloco p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.resumo-bloco .resumo-meta {
+  margin: -2px 0 10px;
+  font: 600 0.8rem var(--font-head);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--yellow);
+}
+
+.resumo-perfil .profile-midia {
+  min-height: 0;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 36px;
+}
+
+.resumo-itens {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.resumo-itens li {
+  padding: 16px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.resumo-itens li:first-child {
+  padding-top: 0;
 }
 
 .profile-midia {
@@ -1143,67 +1250,6 @@ svg.i {
   height: 100%;
   object-fit: cover;
   object-position: 50% 18%;
-}
-
-/* ---------- Experiência ---------- */
-.cases {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-}
-
-.case {
-  display: flex;
-  flex-direction: column;
-  padding: 28px;
-  background: var(--white);
-  border-top: 4px solid var(--yellow);
-}
-
-.case-tag {
-  align-self: flex-start;
-  padding: 4px 10px;
-  margin-bottom: 14px;
-  background: var(--graphite-900);
-  color: var(--white);
-  font: 700 0.68rem var(--font-head);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.case h3 {
-  font-size: 1.02rem;
-  color: var(--graphite-900);
-}
-
-.case p {
-  flex: 1;
-  color: var(--muted);
-  font-size: 0.94rem;
-}
-
-.case-escopo {
-  flex: 0 0 auto !important;
-  margin: -4px 0 10px;
-  font: 600 0.88rem var(--font-head);
-  letter-spacing: 0.02em;
-  color: var(--graphite-700) !important;
-}
-
-.chips-ambientes li {
-  padding: 10px 18px;
-  background: var(--white);
-  border-color: var(--gray-200);
-  border-left: 4px solid var(--yellow);
-  font-size: 0.95rem;
-  color: var(--graphite-900);
-}
-
-.case-meta {
-  font: 600 0.8rem var(--font-head);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--gray-500);
 }
 
 /* ---------- Perguntas frequentes ---------- */
@@ -1764,26 +1810,16 @@ svg.i {
     aspect-ratio: 21 / 9;
   }
 
-  .cases {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .profile {
+  .resumo-grid {
     grid-template-columns: 1fr;
   }
 
-  .profile-text {
-    padding: 48px 32px;
+  .resumo-lado {
+    position: static;
   }
 
-  .profile-midia {
-    order: -1;
-    min-height: 0;
-    aspect-ratio: 4 / 3;
-  }
-
-  .profile-midia img {
-    object-position: 50% 15%;
+  .resumo-barra {
+    margin-top: 40px;
   }
 
   .footer-grid {
@@ -1846,7 +1882,6 @@ svg.i {
   }
 
   .svc-grid,
-  .cases,
   .highlight-grid,
   .split,
   .steps,
@@ -1868,12 +1903,33 @@ svg.i {
     grid-column: 1 / -1;
   }
 
-  .profile-text {
-    padding: 40px 20px;
+  .resumo {
+    padding: 72px 0;
   }
 
-  .years strong {
-    font-size: 2.1rem;
+  .resumo-divisa {
+    padding-top: 0;
+  }
+
+  .resumo-divisa .resumo-grid {
+    padding-top: 72px;
+    background-size: calc(100% - 32px) 1px;
+  }
+
+  .resumo-grid {
+    gap: 40px;
+  }
+
+  .resumo-blocos {
+    gap: 36px;
+  }
+
+  .resumo-titulo {
+    margin-bottom: 24px;
+  }
+
+  .resumo-anos strong {
+    font-size: 2.8rem;
   }
 }
 
