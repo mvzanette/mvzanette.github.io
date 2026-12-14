@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=71c0d392">
+  <link rel="stylesheet" href="styles.css?v=aaf4819c">
   <script src="config.js?v=2cadfac3"></script>
   <script src="tos-mecanica.js?v=5864da19" defer></script>
   <script src="main.js?v=d50c6e57" defer></script>
@@ -235,105 +235,111 @@
     </section>
 
     <!-- ============ SOBRE O PROFISSIONAL ============ -->
-    <section id="perfil">
-      <div class="container">
-        <div class="profile">
-          <div class="profile-text">
-            <h2 class="section-title">Sobre o profissional</h2>
-            <p class="profile-name">Marcos Zanette</p>
-            <p class="profile-role">Engenheiro Mecânico · <span data-config="crea">CREA/RNP 1420122860</span></p>
-            <ul class="checks">
-          <li><svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="m7 12.5 3.2 3.2L17 9"/></svg><div>Gerente de manutenção</div></li>
-          <li><svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="m7 12.5 3.2 3.2L17 9"/></svg><div>Especialista em equipamentos de linha amarela e caminhões linha diesel</div></li>
-          <li><svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="m7 12.5 3.2 3.2L17 9"/></svg><div>Especialista em confiabilidade e eficiência operacional</div></li>
-          <li><svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="m7 12.5 3.2 3.2L17 9"/></svg><div>Conformidade com a legislação</div></li>
-        </ul>
-            <div class="years"><strong>10</strong><span>Anos de atuação<br>na área</span></div>
-          </div>
+    <!-- Seções escuras em duas colunas: rótulo, título condensado em caixa alta e barra amarela à esquerda; blocos à direita. -->
+    <section class="resumo" id="perfil">
+      <div class="container resumo-grid">
+        <div class="resumo-lado">
+          <p class="resumo-rotulo">Sobre o profissional</p>
+          <h2 class="resumo-titulo">Marcos Zanette</h2>
+          <p class="resumo-texto">Engenheiro Mecânico · <span data-config="crea">CREA/RNP 1420122860</span></p>
+          <div class="resumo-anos"><strong>10</strong><span>Anos de atuação<br>na área</span></div>
+          <span class="resumo-barra" aria-hidden="true"></span>
+        </div>
+        <div class="resumo-perfil">
           <div class="profile-midia"><img src="img/perfil.jpg?v=6f6dd20f" alt="Marcos Zanette, engenheiro mecânico" loading="lazy"></div>
+          <ul class="resumo-itens">
+            <li>Gerente de manutenção</li>
+            <li>Especialista em equipamentos de linha amarela e caminhões linha diesel</li>
+            <li>Especialista em confiabilidade e eficiência operacional</li>
+            <li>Conformidade com a legislação</li>
+          </ul>
         </div>
       </div>
     </section>
 
     <!-- ============ EXPERIÊNCIA ============ -->
     <!-- Apenas descrições do tipo de trabalho: os laudos são confidenciais e não devem ser publicados. -->
-    <section class="bg-gray" id="experiencia">
-      <div class="container">
-        <h2 class="section-title">Experiência</h2>
-        <p class="section-intro">Principais laudos, vistorias e pareceres técnicos já realizados.</p>
-        <div class="cases">
-          <article class="case">
-            <span class="case-tag">Segurança de máquinas</span>
-            <h3>Laudo de conformidade NR-12</h3>
-            <p class="case-escopo">Máquinas, veículos e equipamentos</p>
-            <p>Apreciação de riscos com cálculo HRN, matriz de conformidade item a item e recomendações técnicas, com ART.</p>
-          </article>
-          <article class="case">
-            <span class="case-tag">Segurança de máquinas</span>
-            <h3>Laudo de proteção de partes móveis NR-12</h3>
-            <p class="case-escopo">Máquinas, veículos e equipamentos</p>
-            <p>Avaliação das proteções fixas e móveis, dos intertravamentos e das distâncias de segurança, com as adequações necessárias.</p>
-          </article>
-          <article class="case">
-            <span class="case-tag">Vasos de pressão</span>
-            <h3>Laudo NR-13</h3>
-            <p class="case-escopo">Compressores de ar</p>
-            <p>Inspeção de segurança do vaso de pressão, dos dispositivos de segurança e da documentação, com ART.</p>
-          </article>
-          <article class="case">
-            <span class="case-tag">Estruturas e içamento</span>
-            <h3>Vistoria e memorial de cálculo</h3>
-            <p class="case-escopo">Trenó de arraste</p>
-            <p>Inspeção visual e dimensional e memorial de cálculo estrutural de longarinas, cambão e pontos de içamento, com ART.</p>
-          </article>
-          <article class="case">
-            <span class="case-tag">Climatização</span>
-            <h3>PMOC</h3>
-            <p class="case-escopo">Ambientes climatizados</p>
-            <p>Levantamento de ocupantes, áreas e carga térmica, com rotinas e periodicidade de manutenção conforme a Lei 13.589/2018.</p>
-          </article>
-          <article class="case">
-            <span class="case-tag">Perícia</span>
-            <h3>Parecer técnico</h3>
-            <p class="case-escopo">Falhas e vistorias técnicas</p>
-            <p>Análise de falhas em equipamentos e veículos, com testes, desmontagem e avaliação das evidências.</p>
-          </article>
-        </div>
-        <h3 class="subhead">Ambientes de atuação</h3>
-        <ul class="chips chips-ambientes">
+    <section class="resumo resumo-divisa" id="experiencia">
+      <div class="container resumo-grid">
+        <div class="resumo-lado">
+          <p class="resumo-rotulo">Experiência</p>
+          <h2 class="resumo-titulo">Laudos, vistorias e pareceres técnicos</h2>
+          <p class="resumo-texto">Principais laudos, vistorias e pareceres técnicos já realizados.</p>
+          <h3 class="resumo-subrotulo">Ambientes de atuação</h3>
+          <ul class="resumo-chips">
           <li>Construção civil</li>
           <li>Mineração</li>
           <li>Logística</li>
           <li>Terraplanagem</li>
-        </ul>
+          </ul>
+          <span class="resumo-barra" aria-hidden="true"></span>
+        </div>
+        <div class="resumo-blocos">
+          <article class="resumo-bloco">
+            <h3>Laudo de conformidade NR-12</h3>
+            <p class="resumo-meta">Segurança de máquinas · Máquinas, veículos e equipamentos</p>
+            <p>Apreciação de riscos com cálculo HRN, matriz de conformidade item a item e recomendações técnicas, com ART.</p>
+          </article>
+          <article class="resumo-bloco">
+            <h3>Laudo de proteção de partes móveis NR-12</h3>
+            <p class="resumo-meta">Segurança de máquinas · Máquinas, veículos e equipamentos</p>
+            <p>Avaliação das proteções fixas e móveis, dos intertravamentos e das distâncias de segurança, com as adequações necessárias.</p>
+          </article>
+          <article class="resumo-bloco">
+            <h3>Laudo NR-13</h3>
+            <p class="resumo-meta">Vasos de pressão · Compressores de ar</p>
+            <p>Inspeção de segurança do vaso de pressão, dos dispositivos de segurança e da documentação, com ART.</p>
+          </article>
+          <article class="resumo-bloco">
+            <h3>Vistoria e memorial de cálculo</h3>
+            <p class="resumo-meta">Estruturas e içamento · Trenó de arraste</p>
+            <p>Inspeção visual e dimensional e memorial de cálculo estrutural de longarinas, cambão e pontos de içamento, com ART.</p>
+          </article>
+          <article class="resumo-bloco">
+            <h3>PMOC</h3>
+            <p class="resumo-meta">Climatização · Ambientes climatizados</p>
+            <p>Levantamento de ocupantes, áreas e carga térmica, com rotinas e periodicidade de manutenção conforme a Lei 13.589/2018.</p>
+          </article>
+          <article class="resumo-bloco">
+            <h3>Parecer técnico</h3>
+            <p class="resumo-meta">Perícia · Falhas e vistorias técnicas</p>
+            <p>Análise de falhas em equipamentos e veículos, com testes, desmontagem e avaliação das evidências.</p>
+          </article>
+        </div>
       </div>
     </section>
 
     <!-- ============ PERGUNTAS FREQUENTES ============ -->
-    <section class="center" id="duvidas">
-      <div class="container">
-        <h2 class="section-title">Perguntas frequentes</h2>
-        <div class="faq">
-          <details>
-            <summary>Quais equipamentos precisam de laudo NR-12?</summary>
+    <section class="resumo resumo-divisa" id="duvidas">
+      <div class="container resumo-grid">
+        <div class="resumo-lado">
+          <p class="resumo-rotulo">Dúvidas</p>
+          <h2 class="resumo-titulo">Perguntas frequentes</h2>
+          <p class="resumo-texto">Não encontrou a sua dúvida? Fale direto com o engenheiro responsável.</p>
+          <a class="btn btn-primary" href="#contato">Falar com o engenheiro</a>
+          <span class="resumo-barra" aria-hidden="true"></span>
+        </div>
+        <div class="resumo-blocos">
+          <article class="resumo-bloco">
+            <h3>Quais equipamentos precisam de laudo NR-12?</h3>
             <p>A NR-12 se aplica a máquinas e equipamentos utilizados no trabalho, incluindo equipamentos móveis como escavadeiras, carregadeiras, caminhões munck e empilhadeiras. O laudo documenta a apreciação de riscos e a conformidade com os requisitos da norma.</p>
-          </details>
-          <details>
-            <summary>Qual a validade do laudo NR-12?</summary>
+          </article>
+          <article class="resumo-bloco">
+            <h3>Qual a validade do laudo NR-12?</h3>
             <p>A NR-12 não define um prazo fixo de validade. O laudo deve ser revisado sempre que houver modificação no equipamento, mudança de aplicação, acidente ou atualização normativa. Para equipamentos críticos, a revisão periódica é uma boa prática.</p>
-          </details>
-          <details>
-            <summary>O laudo atende às exigências de mobilização de grandes contratantes?</summary>
+          </article>
+          <article class="resumo-bloco">
+            <h3>O laudo atende às exigências de mobilização de grandes contratantes?</h3>
             <p>O laudo contempla apreciação de riscos, matriz de conformidade, registro fotográfico e ART, que são os itens normalmente exigidos para a liberação de equipamentos em operações de mineração, portos e óleo e gás.</p>
-          </details>
-          <details>
-            <summary>O que é ART?</summary>
+          </article>
+          <article class="resumo-bloco">
+            <h3>O que é ART?</h3>
             <p>A Anotação de Responsabilidade Técnica, instituída pela Lei 6.496/1977, é o registro no CREA que identifica o profissional responsável por um serviço de engenharia, como laudo, projeto, vistoria ou plano de manutenção.</p>
-          </details>
-          <details>
-            <summary>Como é definido o valor do serviço?</summary>
+          </article>
+          <article class="resumo-bloco">
+            <h3>Como é definido o valor do serviço?</h3>
             <p>O valor é definido conforme o tipo de serviço, a quantidade e o tipo de equipamento e a necessidade de deslocamento, e é informado na proposta.</p>
-          </details>
+          </article>
         </div>
       </div>
     </section>

@@ -468,6 +468,13 @@ EXPERIENCIA = [
      "Análise de falhas em equipamentos e veículos, com testes, desmontagem e avaliação das evidências."),
 ]
 
+PERFIL_ITENS = [
+    "Gerente de manutenção",
+    "Especialista em equipamentos de linha amarela e caminhões linha diesel",
+    "Especialista em confiabilidade e eficiência operacional",
+    "Conformidade com a legislação",
+]
+
 AMBIENTES = ["Construção civil", "Mineração", "Logística", "Terraplanagem"]
 
 NORMAS_NR12 = [
@@ -582,14 +589,21 @@ def pagina_inicial():
         for ic, titulo, itens in EQUIPAMENTOS
     )
     casos = "\n".join(
-        f"""          <article class="case">
-            <span class="case-tag">{area}</span>
+        f"""          <article class="resumo-bloco">
             <h3>{titulo}</h3>
-            <p class="case-escopo">{escopo}</p>
+            <p class="resumo-meta">{area} · {escopo}</p>
             <p>{texto}</p>
           </article>"""
         for area, titulo, escopo, texto in EXPERIENCIA
     )
+    faq_blocos = "\n".join(
+        f"""          <article class="resumo-bloco">
+            <h3>{p}</h3>
+            <p>{r}</p>
+          </article>"""
+        for p, r in FAQ_INICIO
+    )
+    perfil_itens = "\n".join(f"            <li>{i}</li>" for i in PERFIL_ITENS)
     ambientes = "\n".join(f"          <li>{a}</li>" for a in AMBIENTES)
     foto_equip = versao(foto("img/equipamentos.jpg", "img/servicos/insumos.jpg"))
 
@@ -660,48 +674,57 @@ def pagina_inicial():
     </section>
 
     <!-- ============ SOBRE O PROFISSIONAL ============ -->
-    <section id="perfil">
-      <div class="container">
-        <div class="profile">
-          <div class="profile-text">
-            <h2 class="section-title">Sobre o profissional</h2>
-            <p class="profile-name">Marcos Zanette</p>
-            <p class="profile-role">Engenheiro Mecânico · <span data-config="crea">{CREA}</span></p>
-            {checks([
-                "Gerente de manutenção",
-                "Especialista em equipamentos de linha amarela e caminhões linha diesel",
-                "Especialista em confiabilidade e eficiência operacional",
-                "Conformidade com a legislação",
-            ])}
-            <div class="years"><strong>10</strong><span>Anos de atuação<br>na área</span></div>
-          </div>
+    <!-- Seções escuras em duas colunas: rótulo, título condensado em caixa alta e barra amarela à esquerda; blocos à direita. -->
+    <section class="resumo" id="perfil">
+      <div class="container resumo-grid">
+        <div class="resumo-lado">
+          <p class="resumo-rotulo">Sobre o profissional</p>
+          <h2 class="resumo-titulo">Marcos Zanette</h2>
+          <p class="resumo-texto">Engenheiro Mecânico · <span data-config="crea">{CREA}</span></p>
+          <div class="resumo-anos"><strong>10</strong><span>Anos de atuação<br>na área</span></div>
+          <span class="resumo-barra" aria-hidden="true"></span>
+        </div>
+        <div class="resumo-perfil">
           {foto_perfil()}
+          <ul class="resumo-itens">
+{perfil_itens}
+          </ul>
         </div>
       </div>
     </section>
 
     <!-- ============ EXPERIÊNCIA ============ -->
     <!-- Apenas descrições do tipo de trabalho: os laudos são confidenciais e não devem ser publicados. -->
-    <section class="bg-gray" id="experiencia">
-      <div class="container">
-        <h2 class="section-title">Experiência</h2>
-        <p class="section-intro">Principais laudos, vistorias e pareceres técnicos já realizados.</p>
-        <div class="cases">
+    <section class="resumo resumo-divisa" id="experiencia">
+      <div class="container resumo-grid">
+        <div class="resumo-lado">
+          <p class="resumo-rotulo">Experiência</p>
+          <h2 class="resumo-titulo">Laudos, vistorias e pareceres técnicos</h2>
+          <p class="resumo-texto">Principais laudos, vistorias e pareceres técnicos já realizados.</p>
+          <h3 class="resumo-subrotulo">Ambientes de atuação</h3>
+          <ul class="resumo-chips">
+{ambientes}
+          </ul>
+          <span class="resumo-barra" aria-hidden="true"></span>
+        </div>
+        <div class="resumo-blocos">
 {casos}
         </div>
-        <h3 class="subhead">Ambientes de atuação</h3>
-        <ul class="chips chips-ambientes">
-{ambientes}
-        </ul>
       </div>
     </section>
 
     <!-- ============ PERGUNTAS FREQUENTES ============ -->
-    <section class="center" id="duvidas">
-      <div class="container">
-        <h2 class="section-title">Perguntas frequentes</h2>
-        <div class="faq">
-{faq(FAQ_INICIO)}
+    <section class="resumo resumo-divisa" id="duvidas">
+      <div class="container resumo-grid">
+        <div class="resumo-lado">
+          <p class="resumo-rotulo">Dúvidas</p>
+          <h2 class="resumo-titulo">Perguntas frequentes</h2>
+          <p class="resumo-texto">Não encontrou a sua dúvida? Fale direto com o engenheiro responsável.</p>
+          <a class="btn btn-primary" href="#contato">Falar com o engenheiro</a>
+          <span class="resumo-barra" aria-hidden="true"></span>
+        </div>
+        <div class="resumo-blocos">
+{faq_blocos}
         </div>
       </div>
     </section>
