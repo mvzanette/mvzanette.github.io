@@ -1,4 +1,5 @@
-// Regras do módulo Veículos pessoais: situação dos marcadores (leituras de km e horas) e das preventivas (por tempo,
+// Regras do módulo Manutenções (antes "Veículos pessoais"; arquivos e tabelas continuam com o nome veiculos*). Vale para
+// veículos e para qualquer item com manutenção periódica (bike, filtro de água, ar-condicionado, casa...): situação dos marcadores (leituras de km e horas) e das preventivas (por tempo,
 // km ou horas, o que vencer primeiro), alertas e totais das despesas.
 // Usado pela área restrita (navegador) e pela rotina diária de e-mails (Node, ferramentas/alertas-veiculos.mjs):
 // não depende da página.
@@ -9,11 +10,22 @@ export const AVISO_DIAS_PADRAO = 30; // antecedência do aviso no tempo, quando 
 export const AVISO_KM_PADRAO = 2000; // antecedência em km, quando a preventiva não diz (no máximo metade do intervalo)
 export const AVISO_FRACAO_PADRAO = 0.1; // antecedência em horas: 10% do intervalo, quando a preventiva não diz
 
-export const TIPOS_VEICULO = [
-  ["carro", "Carro"], ["moto", "Moto"], ["caminhonete", "Caminhonete"], ["caminhao", "Caminhão"], ["trator", "Trator"],
-  ["barco", "Barco / jet ski"], ["gerador", "Gerador"], ["maquina", "Máquina"], ["outro", "Outro"],
+// Tipos de item, por grupo. Os motorizados têm placa, renavam e combustível; o medidor sugerido vem do tipo.
+export const GRUPOS_TIPO = [
+  ["Veículos e máquinas", [["carro", "Carro"], ["moto", "Moto"], ["caminhonete", "Caminhonete"], ["caminhao", "Caminhão"],
+    ["trator", "Trator"], ["barco", "Barco / jet ski"], ["gerador", "Gerador"], ["maquina", "Máquina"]]],
+  ["Esporte e lazer", [["bicicleta", "Bicicleta"], ["esporte", "Equipamento esportivo"], ["piscina", "Piscina"]]],
+  ["Casa", [["filtro", "Filtro / purificador de água"], ["ar_condicionado", "Ar-condicionado"], ["eletrodomestico", "Eletrodoméstico"],
+    ["casa", "Casa / imóvel"], ["jardim", "Jardim"]]],
+  ["Outros", [["equipamento", "Equipamento / ferramenta"], ["eletronico", "Eletrônico"], ["outro", "Outro"]]],
 ];
-export const MEDIDORES = [["km", "Quilometragem (hodômetro)"], ["horas", "Horas de uso (horímetro)"], ["ambos", "Quilometragem e horas"]];
+export const TIPOS_VEICULO = GRUPOS_TIPO.flatMap(([, l]) => l);
+export const MOTORIZADOS = ["carro", "moto", "caminhonete", "caminhao", "trator", "barco", "gerador", "maquina"];
+export const ehMotorizado = (v) => MOTORIZADOS.includes(v && v.tipo);
+export const MEDIDOR_PADRAO = { carro: "km", moto: "km", caminhonete: "km", caminhao: "km", trator: "horas", barco: "horas", gerador: "horas", maquina: "horas" };
+export const medidorPadrao = (tipo) => MEDIDOR_PADRAO[tipo] || "tempo";
+export const MEDIDORES = [["tempo", "Somente por tempo (sem leitura)"], ["km", "Por tempo e quilometragem (hodômetro)"],
+  ["horas", "Por tempo e horas de uso (horímetro)"], ["ambos", "Por tempo, quilometragem e horas"]];
 export const TIPOS_SERVICO = [
   ["preventiva", "Manutenção preventiva"], ["corretiva", "Manutenção corretiva"], ["peca", "Troca de peça"], ["despesa", "Outra despesa"],
 ];
@@ -28,6 +40,16 @@ export const SUGESTOES_PREVENTIVA = [
   "Alinhamento e balanceamento", "Rodízio de pneus", "Bateria", "Revisão geral", "Relação (corrente, coroa e pinhão)",
   "Óleo hidráulico", "Óleo da transmissão", "Graxa / lubrificação",
 ];
+
+// Sugestões de atividade para os itens que não são veículos
+export const SUGESTOES_OUTROS = [
+  "Revisão anual", "Revisão geral", "Troca do refil", "Limpeza dos filtros", "Higienização", "Lubrificação da corrente",
+  "Troca de pneus / câmaras", "Pastilhas de freio", "Regulagem de câmbio e freios", "Sangria do freio hidráulico",
+  "Limpeza e inspeção", "Troca de pilhas / bateria", "Dedetização", "Limpeza da caixa d'água", "Limpeza de calhas",
+  "Revisão do gás", "Recarga do extintor", "Tratamento da água", "Poda e adubação",
+];
+
+export const sugestoesPara = (v) => (!v || ehMotorizado(v) ? SUGESTOES_PREVENTIVA : SUGESTOES_OUTROS);
 
 // Planos de manutenção: um conjunto de atividades de um veículo (detalhado, ex.: o plano do manual) ou um item só
 // (simples, ex.: "Revisão a cada 5.000 km"). Cada atividade é uma preventiva (veiculos_planos) ligada ao plano.
@@ -93,6 +115,40 @@ export const MODELOS_PLANO = [
     itens: [it("Revisão periódica na concessionária", "revisar", 1000, 6, 6000, 6)],
   },
   {
+    id: "bike-anual", nome: "Revisão anual da bike", tipo: "simples", contagem: "ultima", fonte: null,
+    observacao: "Só por tempo: dar baixa a cada revisão. Antes de pedalar: pneus calibrados, freios e corrente lubrificada.",
+    itens: [it("Revisão anual da bike", "revisar", null, null, null, 12)],
+  },
+  {
+    id: "bike-detalhado", nome: "Bike – plano detalhado (exemplo)", tipo: "detalhado", contagem: "ultima", fonte: null,
+    observacao: "Exemplo para ajustar ao uso. Uso intenso ou com chuva pede intervalos menores.",
+    itens: [
+      it("Revisão completa (oficina)", "revisar", null, null, null, 12),
+      it("Corrente", "lubrificar", null, null, null, 1),
+      it("Pneus e câmaras", "inspecionar", null, null, null, 3),
+      it("Pastilhas / sapatas de freio", "inspecionar", null, null, null, 3),
+      it("Câmbio e freios", "ajustar", null, null, null, 6),
+    ],
+  },
+  {
+    id: "filtro-agua", nome: "Filtro de água – troca do refil", tipo: "simples", contagem: "ultima", fonte: null,
+    observacao: "Confira no manual do filtro: o intervalo comum é de 6 meses (ou antes, se a vazão cair ou o gosto mudar).",
+    itens: [it("Troca do refil do filtro de água", "trocar", null, null, null, 6)],
+  },
+  {
+    id: "ar-condicionado", nome: "Ar-condicionado – limpeza e higienização", tipo: "detalhado", contagem: "ultima", fonte: null,
+    observacao: "Intervalos de referência para uso residencial; uso contínuo pede limpeza mais frequente.",
+    itens: [
+      it("Filtros de ar", "limpar", null, null, null, 1),
+      it("Higienização completa (técnico)", "limpar", null, null, null, 6),
+      it("Revisão do aparelho e do gás", "inspecionar", null, null, null, 12),
+    ],
+  },
+  {
+    id: "anual-generico", nome: "Revisão anual", tipo: "simples", contagem: "ultima", fonte: null, observacao: null,
+    itens: [it("Revisão anual", "revisar", null, null, null, 12)],
+  },
+  {
     id: "simples-5000", nome: "Manutenção preventiva 5.000 km", tipo: "simples", contagem: "ultima", fonte: null,
     observacao: "Ajuste o intervalo ao manual do veículo.",
     itens: [it("Manutenção preventiva 5.000 km", "revisar", null, null, 5000, 6)],
@@ -111,9 +167,11 @@ export const MODELOS_PLANO = [
 ];
 
 const DIA = 86400000;
-const usaKm = (v) => !v || v.medidor !== "horas";
-const usaHoras = (v) => !!v && v.medidor !== "km";
-export { usaKm, usaHoras };
+// Medidor: tempo (só datas, sem leitura), km, horas ou ambos. Sem item escolhido, os campos de km aparecem.
+const usaKm = (v) => !v || !v.medidor || v.medidor === "km" || v.medidor === "ambos";
+const usaHoras = (v) => !!v && (v.medidor === "horas" || v.medidor === "ambos");
+const usaLeitura = (v) => !v || v.medidor !== "tempo";
+export { usaKm, usaHoras, usaLeitura };
 
 export function hojeISO(agora = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
@@ -293,8 +351,8 @@ export function situacaoPlano(plano, veiculo, { servicos = [], atual = null, uso
 
 export const ROTULO_ESTADO = { vencida: "Vencida", proxima: "Próxima", ok: "Em dia", sem: "Sem base" };
 export const CLASSE_ESTADO = { vencida: "s-vencida", proxima: "s-vencendo", ok: "s-ativa", sem: "s-sem-data" };
-export const ROTULO_MARCADOR = { atrasado: "Leitura atrasada", atualizar: "Atualizar leitura", ok: "Leitura em dia", sem: "Sem leitura" };
-export const CLASSE_MARCADOR = { atrasado: "s-vencida", atualizar: "s-vencendo", ok: "s-ativa", sem: "s-sem-data" };
+export const ROTULO_MARCADOR = { atrasado: "Leitura atrasada", atualizar: "Atualizar leitura", ok: "Leitura em dia", sem: "Sem leitura", nao: "Só por tempo" };
+export const CLASSE_MARCADOR = { atrasado: "s-vencida", atualizar: "s-vencendo", ok: "s-ativa", sem: "s-sem-data", nao: "s-ativa" };
 
 // Quadro completo de um veículo: leituras, leitura atual, ritmo de uso, marcador e preventivas
 // (programas = planos de manutenção; uma atividade de plano desativado não conta)
@@ -302,7 +360,8 @@ export function quadroVeiculo(veiculo, { marcadores = [], planos = [], servicos 
   const leituras = leiturasDo(veiculo.id, marcadores, servicos);
   const atual = leituraAtual(leituras);
   const uso = ritmo(leituras, hoje);
-  const marcador = situacaoMarcador(atual, hoje);
+  // Só por tempo: não há leitura a lançar nem prazo de 3 meses
+  const marcador = usaLeitura(veiculo) ? situacaoMarcador(atual, hoje) : { estado: "nao", dias: null, texto: "Controle só por tempo" };
   const doVeiculo = servicos.filter((s) => s.veiculo_id === veiculo.id);
   const progs = programas.filter((g) => g.veiculo_id === veiculo.id);
   const programaDe = (p) => (p.plano_manutencao_id && progs.find((g) => g.id === p.plano_manutencao_id)) || null;
@@ -387,7 +446,7 @@ export function hashTexto(t) {
   for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
   return h.toString(36);
 }
-export const medidorTexto = (v) => (v.medidor === "horas" ? "horas" : v.medidor === "ambos" ? "km e horas" : "km");
+export const medidorTexto = (v) => (v.medidor === "horas" ? "horas" : v.medidor === "ambos" ? "km e horas" : v.medidor === "tempo" ? "só tempo" : "km");
 
 // Semana do ano (AAAA-Www): o lembrete do que está vencido sai uma vez por semana
 export function semanaISO(iso) {
@@ -436,7 +495,16 @@ export async function carregarAlertasVeiculos(armazem, hoje = hojeISO()) {
   return { quadros, alertas: alertasVeiculos(quadros, hoje) };
 }
 
-// Lançamento nas Finanças pessoais: categoria Transporte e a subcategoria mais próxima
+// Categoria do gasto nas Finanças pessoais pelo tipo do item: veículo → Transporte; bike e esporte → Saúde (Academia e
+// esporte); eletrônico → Eletrônicos; casa, filtro, ar-condicionado, eletrodoméstico, jardim, piscina, equipamento e
+// outros → Casa (Manutenção e reparos). "Outros" não serve: lá o lançamento fica "a classificar".
+export function categoriaFinancas(v, s) {
+  const tipo = v && v.tipo;
+  if (!v || MOTORIZADOS.includes(tipo)) return { categoria: "Transporte", subcategoria: subcategoriaFinancas(s) };
+  if (tipo === "bicicleta" || tipo === "esporte") return { categoria: "Saúde", subcategoria: "Academia e esporte" };
+  if (tipo === "eletronico") return { categoria: "Eletrônicos", subcategoria: "Celular e informática" };
+  return { categoria: "Casa", subcategoria: "Manutenção e reparos" };
+}
 export function subcategoriaFinancas(s) {
   if (s.tipo !== "despesa") return "Manutenção do carro";
   return { "Combustível": "Combustível", "Estacionamento e pedágio": "Estacionamento", "Pneus": "Manutenção do carro",

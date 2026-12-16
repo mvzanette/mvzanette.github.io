@@ -111,10 +111,10 @@ export const MODULOS = [
   {
     id: "veiculos",
     grupo: "pessoal",
-    titulo: "Veículos pessoais",
-    descricao: "Manutenção preventiva por tempo, km ou horas, marcadores, histórico de serviços e peças, despesas e notas fiscais.",
+    titulo: "Manutenções",
+    descricao: "Atividades periódicas de veículos, bike, filtro de água, casa e outros itens: planos por tempo, km ou horas, serviços, despesas e notas.",
     pagina: "veiculos.html",
-    icone: svg('<path d="M5 17h14"/><path d="M3 17v-4l2-5a2 2 0 0 1 1.9-1.4h10.2A2 2 0 0 1 19 8l2 5v4"/><path d="M3 13h18"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>'),
+    icone: svg('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'),
   },
   {
     id: "usuarios",
@@ -144,7 +144,7 @@ export const PERMISSOES = [
   { id: "demandas", titulo: "Controle de demandas", detalhe: "Todas as solicitações de clientes, propostas e prazos." },
   { id: "projetos", titulo: "Projetos e Arquivos", detalhe: "Todos os projetos e os arquivos e links guardados neles (material de treinamentos, apresentações, fotos)." },
   { id: "financas", titulo: "Finanças pessoais", detalhe: "Gastos, cartão e investimentos: o painel do projeto Financeiro da própria pessoa." },
-  { id: "veiculos", titulo: "Veículos pessoais", detalhe: "Os veículos da própria pessoa: preventivas, marcadores, serviços, despesas e notas, com avisos por e-mail." },
+  { id: "veiculos", titulo: "Manutenções", detalhe: "Os itens da própria pessoa (veículos, bike, filtro de água, casa...): planos de manutenção, leituras, serviços, despesas e notas, com avisos por e-mail." },
   { id: "pedidos", titulo: "Meus pedidos (portal do cliente)", detalhe: "As demandas com o e-mail da pessoa ou do cliente dela na base: etapas e recado." },
   { id: "arquivos", titulo: "Arquivos e ARTs (portal do cliente)", detalhe: "Os arquivos disponibilizados para a pessoa e as ARTs que o cliente dela acompanha." },
 ];
@@ -208,7 +208,7 @@ export const TIPOS_TAREFA = [
   { id: "arts", titulo: "ARTs que precisam de baixa ou ação", detalhe: "Controle de ART", modulo: "art" },
   { id: "demandas", titulo: "Demandas em andamento", detalhe: "Controle de demandas", modulo: "demandas" },
   { id: "caixa", titulo: "Documentos do caixa a aprovar", detalhe: "caixa das empresas", modulo: "empresas" },
-  { id: "veiculos", titulo: "Preventivas e leituras dos veículos", detalhe: "vencidas, próximas e leituras de km/horas com mais de 3 meses", modulo: "veiculos" },
+  { id: "veiculos", titulo: "Manutenções: preventivas e leituras", detalhe: "vencidas, próximas e leituras de km/horas com mais de 3 meses", modulo: "veiculos" },
 ];
 
 export function recebeTarefa(perfil, id) {
