@@ -1774,17 +1774,18 @@ drop trigger if exists contatos_por_ultimo_convite on public.contatos;
 create trigger contatos_por_ultimo_convite after insert on public.contatos
   for each row execute function public.contato_convidar();
 
--- ================================================================ veículos pessoais
--- Controle dos veículos de cada pessoa (carro, moto, trator, barco, gerador...): marcadores (leituras de km e horas),
+-- ================================================================ manutenções (antes "veículos pessoais")
+-- Controle dos itens de cada pessoa que pedem manutenção periódica (carro, moto, trator, bike, filtro de água,
+-- ar-condicionado, casa...; as tabelas continuam com o nome veiculos*): marcadores (leituras de km e horas),
 -- manutenção preventiva (por tempo, km ou horas, o que vencer primeiro), serviços e troca de peças, despesas e as notas
 -- fiscais anexadas. Os avisos aparecem no site (início, tarefas pendentes e no próprio módulo) e por e-mail
 -- (.github/workflows/alertas-veiculos.yml, todo dia às 7h30). As contas ficam em area/veiculos-regras.js.
--- Veículos. medidor: km, horas (trator, barco, gerador, máquina) ou os dois
+-- Itens. medidor: tempo (só por tempo, sem leitura: bike, filtro, casa...), km, horas (trator, barco, gerador, máquina) ou os dois
 create table if not exists public.veiculos (
   id            uuid primary key default gen_random_uuid(),
   perfil_id     uuid not null references public.perfis (id) on delete cascade,
   nome          text not null check (char_length(nome) between 1 and 80),
-  tipo          text not null default 'carro' check (tipo in ('carro', 'moto', 'caminhonete', 'caminhao', 'trator', 'barco', 'gerador', 'maquina', 'outro')),
+  tipo          text not null default 'carro' check (tipo in ('carro', 'moto', 'caminhonete', 'caminhao', 'trator', 'barco', 'gerador', 'maquina', 'bicicleta', 'esporte', 'piscina', 'filtro', 'ar_condicionado', 'eletrodomestico', 'casa', 'jardim', 'equipamento', 'eletronico', 'outro')),
   marca         text check (char_length(marca) <= 60),
   modelo        text check (char_length(modelo) <= 80),
   ano           text check (char_length(ano) <= 20),
@@ -1792,7 +1793,7 @@ create table if not exists public.veiculos (
   chassi        text check (char_length(chassi) <= 40),
   renavam       text check (char_length(renavam) <= 30),
   combustivel   text check (char_length(combustivel) <= 30),
-  medidor       text not null default 'km' check (medidor in ('km', 'horas', 'ambos')),
+  medidor       text not null default 'km' check (medidor in ('tempo', 'km', 'horas', 'ambos')),
   aquisicao     date,
   observacao    text check (char_length(observacao) <= 2000),
   ativo         boolean not null default true,
@@ -2068,6 +2069,12 @@ alter table public.veiculos_planos add column if not exists adiada_em date;
 alter table public.veiculos_planos drop constraint if exists veiculos_planos_adiada_check;
 alter table public.veiculos_planos add constraint veiculos_planos_adiada_check
   check (char_length(adiada_ref) <= 80 and char_length(adiada_motivo) <= 300);
+
+-- Manutenções (12/2026): outros tipos de item (bike, filtro de água, ar-condicionado, casa...) e o controle só por tempo
+alter table public.veiculos drop constraint if exists veiculos_tipo_check;
+alter table public.veiculos add constraint veiculos_tipo_check check (tipo in ('carro', 'moto', 'caminhonete', 'caminhao', 'trator', 'barco', 'gerador', 'maquina', 'bicicleta', 'esporte', 'piscina', 'filtro', 'ar_condicionado', 'eletrodomestico', 'casa', 'jardim', 'equipamento', 'eletronico', 'outro'));
+alter table public.veiculos drop constraint if exists veiculos_medidor_check;
+alter table public.veiculos add constraint veiculos_medidor_check check (medidor in ('tempo', 'km', 'horas', 'ambos'));
 
 drop trigger if exists veiculos_planos_manutencao_atualizado_em on public.veiculos_planos_manutencao;
 create trigger veiculos_planos_manutencao_atualizado_em before update on public.veiculos_planos_manutencao

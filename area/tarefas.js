@@ -58,9 +58,9 @@ export const tarefaCaixinhas = (lista, href = "financas.html#caixinhas") => ({
 export const tarefaVeiculos = (alertas, href = "veiculos.html") => {
   const venc = alertas.filter((a) => a.gravidade === "vencida").length;
   return {
-    id: "veiculos", n: alertas.length, href, botao: "Ver os veículos",
-    resumo: plural(alertas.length, "aviso dos veículos", "avisos dos veículos") + (venc ? ` (${venc} ${venc === 1 ? "vencido" : "vencidos"})` : ""),
-    titulo: alertas.length === 1 ? "Aviso dos veículos" : "Avisos dos veículos",
+    id: "veiculos", n: alertas.length, href, botao: "Ver as manutenções",
+    resumo: plural(alertas.length, "aviso de manutenção", "avisos de manutenção") + (venc ? ` (${venc} ${venc === 1 ? "vencido" : "vencidos"})` : ""),
+    titulo: alertas.length === 1 ? "Aviso de manutenção" : "Avisos de manutenção",
     texto: `${alertas.slice(0, 3).map((a) => a.titulo).join("; ")}${alertas.length > 3 ? "; …" : ""}. Preventivas vencidas ou próximas e leituras de km/horas com mais de 3 meses.`,
   };
 };

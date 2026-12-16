@@ -105,9 +105,9 @@ async function resumos(armazem, perfil, empresas, caixaConfig) {
     if (veic) {
       const venc = veic.alertas.filter((a) => a.gravidade === "vencida").length;
       r.tarefas.push(tarefaVeiculos(veic.alertas));
-      r.veiculos = !veic.quadros.length ? { texto: "Cadastre o primeiro veículo", alerta: true }
+      r.veiculos = !veic.quadros.length ? { texto: "Cadastre o primeiro item", alerta: true }
         : veic.alertas.length ? { texto: `${plural(veic.alertas.length, "aviso", "avisos")}${venc ? ` (${venc} ${venc === 1 ? "vencido" : "vencidos"})` : ""}`, alerta: true }
-        : { texto: `${plural(veic.quadros.length, "veículo em dia", "veículos em dia")}` };
+        : { texto: `${plural(veic.quadros.length, "item em dia", "itens em dia")}` };
     }
   }
   if (tem("projetos")) {

@@ -377,10 +377,16 @@ Num grupo da aba **Investimentos**, logo abaixo dos investimentos individuais (e
 
 No **Classificar** de qualquer lançamento (fatura, gastos do dia a dia) e no **Lançar gasto / Editar gasto**, a opção **Dividir em mais de uma categoria** divide o valor em duas a oito partes, cada uma com valor, categoria, subcategoria e conta (ex.: uma compra no Mercado Livre com um item da casa e um pessoal). A primeira parte fica com o que falta para o total, e o site só salva quando a soma bate. Nas somas por categoria, por essencial e por conta (gastos pagos, gastos do dia a dia, análise da fatura, casal e páginas das empresas e da engenharia), cada parte entra na dela; a parcela de uma compra dividida segue a mesma proporção. As listas mostram o lançamento com a marca "dividido" e as partes. Fica em `financas_ajustes.partes` (lançamentos do projeto e das faturas) e em `financas_gastos.partes` (gastos lançados pelo site).
 
-## Veículos pessoais
+## Manutenções (antes "Veículos pessoais")
 
-Página `area/veiculos.html` (grupo Pessoal; módulo `veiculos`, liberado para cada pessoa em Usuários e permissões). Cada pessoa
-vê os próprios veículos e os que foram compartilhados com ela (no cadastro do veículo, "Quem mais vê e lança neste veículo");
+Página `area/veiculos.html` (grupo Pessoal; módulo `veiculos`, liberado para cada pessoa em Usuários e permissões). Controla
+as atividades periódicas de qualquer item: veículos e máquinas, bike, equipamento esportivo, piscina, filtro de água,
+ar-condicionado, eletrodoméstico, casa, jardim, equipamento, eletrônico ou outro (`GRUPOS_TIPO` em `area/veiculos-regras.js`;
+arquivos e tabelas continuam com o nome `veiculos*`). No cadastro, o **controle** pode ser **somente por tempo** (sem leitura:
+`veiculos.medidor = 'tempo'`, padrão para o que não é veículo), ou por tempo e km, horas ou os dois. Item só por tempo não
+tem marcador nem botão de leitura, não aparece na aba Marcadores e não entra na "Leitura atual" do e-mail; placa, renavam e
+combustível só aparecem para veículos. Cada pessoa
+vê os próprios itens e os que foram compartilhados com ela (no cadastro, "Quem mais vê e lança neste item");
 o administrador vê todos. Quem recebe o compartilhamento lança leituras, serviços e despesas e recebe os avisos; só o dono
 altera o cadastro.
 
@@ -398,7 +404,9 @@ altera o cadastro.
   O plano mostra a **próxima parada** (o que vence primeiro e o que vence junto, até 30 dias ou 1.000 km depois) e o botão
   **Dar baixa**, que abre o registro do serviço com essas atividades marcadas; ao salvar, cada uma ganha o próximo vencimento.
   Modelos prontos em `MODELOS_PLANO` (`area/veiculos-regras.js`): o plano do manual da Honda Elite 125 2025+ (tabela p. 47–49),
-  a revisão periódica dessa moto (simples), "Manutenção preventiva 5.000 km" e um exemplo detalhado. Dá para copiar um plano
+  a revisão periódica dessa moto (simples), "Manutenção preventiva 5.000 km", um exemplo detalhado e, para os outros itens,
+  revisão anual da bike (simples, 12 meses), bike detalhado, refil do filtro de água (6 meses), ar-condicionado (filtros,
+  higienização e revisão) e revisão anual genérica. Dá para copiar um plano
   para outro veículo. Avisos e e-mail: as atividades de um plano saem num aviso só por plano, com a lista do que fazer.
 - **Reprogramar preventiva:** botão no cabeçalho do plano (as atividades da próxima parada), nos avisos e em cada atividade.
   Escolhe a nova data (qualquer dia de hoje em diante), um motivo opcional e as atividades; o site pede confirmação. A data
@@ -412,8 +420,9 @@ altera o cadastro.
   anexos (PDF, foto ou XML da NF-e, até 20 MB, espaço privado `veiculos`, uma pasta por pessoa).
 - **Despesas:** tudo o que tem valor (serviços e outras despesas: combustível, IPVA, seguro...), por categoria e por mês,
   custo por km e planilha. Cada serviço ou despesa pode ser lançado também como gasto nas Finanças pessoais de quem lança
-  (categoria Transporte); editar ou excluir aqui atualiza o gasto de lá (`veiculos_servicos.gasto_id`).
-- **Avisos:** no Início (card e janela de tarefas pendentes, tipo "Preventivas e leituras dos veículos") e por e-mail pela rotina
+  (veículo: Transporte; bike e esporte: Saúde › Academia e esporte; eletrônico: Eletrônicos; casa, filtro e o resto: Casa ›
+  Manutenção e reparos; `categoriaFinancas`); editar ou excluir aqui atualiza o gasto de lá (`veiculos_servicos.gasto_id`).
+- **Avisos:** no Início (card e janela de tarefas pendentes, tipo "Manutenções: preventivas e leituras") e por e-mail pela rotina
   `.github/workflows/alertas-veiculos.yml` (7h30, Gmail, mesmos secrets dos avisos de ART). Um e-mail por pessoa, só quando
   surge aviso novo; o que está vencido volta uma vez por semana. As contas ficam em `area/veiculos-regras.js` (as mesmas na
   tela e no e-mail). Teste sem banco: `node ferramentas/alertas-veiculos.mjs --teste`.

@@ -1,4 +1,4 @@
-// Área restrita – Veículos pessoais: cadastro dos veículos, marcadores (leituras de km e horas), manutenção preventiva
+// Área restrita – Manutenções (antes "Veículos pessoais"): cadastro dos itens (veículos, bike, filtro de água...), marcadores (leituras de km e horas), manutenção preventiva
 // (por tempo, km ou horas, o que vencer primeiro), serviços e troca de peças, despesas e notas fiscais anexadas.
 // As contas ficam em veiculos-regras.js (as mesmas da rotina de e-mails); o banco guarda só o que foi lançado.
 import { abrirPagina, hashGuardado } from "./sessao.js";
@@ -60,6 +60,9 @@ function renderTudo() {
   $("#veic-vazio").hidden = !vazio;
   $("#veic-tela").hidden = vazio;
   for (const id of ["#btn-leitura", "#btn-servico", "#btn-despesa"]) $(id).hidden = vazio;
+  const comLeitura = veiculos.some((v) => v.ativo !== false && V.usaLeitura(v));
+  $("#btn-leitura").hidden = vazio || !comLeitura;
+  $("#tab-marcadores").hidden = !comLeitura;
   if (vazio) return;
   renderFiltro();
   renderFaixa();
@@ -104,15 +107,16 @@ function renderGeral() {
   const leit = qs.filter((q) => q.marcador.estado === "atrasado" || q.marcador.estado === "sem").length;
   const ano = V.resumoDespesas(servicos.filter(noFiltro), { de: `${hoje.slice(0, 4)}-01-01`, ate: hoje });
   $("#geral-kpis").innerHTML = [
-    kpi("Veículos", qs.length, filtroVeiculo ? "selecionado" : "ativos", "", "veiculos"),
+    kpi("Itens", qs.length, filtroVeiculo ? "selecionado" : "ativos", "", "veiculos"),
     kpi("Preventivas vencidas", venc, venc ? "fazer o quanto antes" : "nenhuma", venc ? "kpi-alerta" : "", "preventivas"),
     kpi("Preventivas próximas", prox, prox ? "dentro da antecedência do aviso" : "nenhuma", "", "preventivas"),
-    kpi("Leituras atrasadas", leit, leit ? "mais de 3 meses sem km/horas" : "todas em dia", leit ? "kpi-alerta" : "", "marcadores"),
+    ...(qs.some((q) => V.usaLeitura(q.veiculo)) ? [kpi("Leituras atrasadas", leit, leit ? "mais de 3 meses sem km/horas" : "todas em dia", leit ? "kpi-alerta" : "", "marcadores")] : []),
     kpi(`Gasto em ${hoje.slice(0, 4)}`, moeda(ano.total), `${ano.n} ${ano.n === 1 ? "lançamento" : "lançamentos"}`, "", "despesas"),
   ].join("");
 
   $("#geral-cards").innerHTML = qs.map((q) => {
     const v = q.veiculo;
+    const comLeitura = V.usaLeitura(v);
     const leitura = q.atual ? [V.usaKm(v) && q.atual.km != null ? V.kmBR(q.atual.km) : "", V.usaHoras(v) && q.atual.horas != null ? V.horasBR(q.atual.horas) : ""].filter(Boolean).join(" · ") : "";
     const avulsas = q.preventivas.filter((p) => !p.programa).slice(0, Math.max(0, 4 - q.paradas.length));
     const linhasPrev = [
@@ -121,17 +125,18 @@ function renderGeral() {
     ];
     return `<article class="veic-card estado-${q.estado}">
       <header><div><h3>${esc(v.nome)}</h3><p>${esc([rotuloTipo(V.TIPOS_VEICULO, v.tipo), v.marca, v.modelo, v.ano].filter(Boolean).join(" · "))}${v.placa ? ` · <b>${esc(v.placa)}</b>` : ""}</p>${deQuem(v)}</div>
-        ${etiqueta(V.CLASSE_MARCADOR[q.marcador.estado], V.ROTULO_MARCADOR[q.marcador.estado])}</header>
-      <div class="veic-leitura"><strong>${leitura || "Sem leitura"}</strong><span>${q.atual ? `em ${V.dataBR(q.atual.data)}` : "lance a primeira leitura"}${q.uso.kmDia ? ` · ~${V.numBR(q.uso.kmDia * 30)} km/mês` : ""}${q.uso.horasDia ? ` · ~${V.numBR(q.uso.horasDia * 30, 1)} h/mês` : ""}</span></div>
+        ${comLeitura ? etiqueta(V.CLASSE_MARCADOR[q.marcador.estado], V.ROTULO_MARCADOR[q.marcador.estado]) : ""}</header>
+      ${comLeitura ? `<div class="veic-leitura"><strong>${leitura || "Sem leitura"}</strong><span>${q.atual ? `em ${V.dataBR(q.atual.data)}` : "lance a primeira leitura"}${q.uso.kmDia ? ` · ~${V.numBR(q.uso.kmDia * 30)} km/mês` : ""}${q.uso.horasDia ? ` · ~${V.numBR(q.uso.horasDia * 30, 1)} h/mês` : ""}</span></div>`
+        : '<div class="veic-leitura"><strong>Só por tempo</strong><span>sem leitura de km ou horas</span></div>'}
       ${linhasPrev.length ? `<ul class="veic-prev">${linhasPrev.join("")}</ul>`
         : '<p class="dica">Nenhum plano de manutenção ou preventiva cadastrada.</p>'}
       <footer>
-        <button class="btn btn-primary" type="button" data-leitura="${esc(v.id)}">Lançar leitura</button>
-        <button class="btn btn-claro" type="button" data-servico-veiculo="${esc(v.id)}">Registrar serviço</button>
+        ${comLeitura ? `<button class="btn btn-primary" type="button" data-leitura="${esc(v.id)}">Lançar leitura</button>` : ""}
+        <button class="btn ${comLeitura ? "btn-claro" : "btn-primary"}" type="button" data-servico-veiculo="${esc(v.id)}">Registrar serviço</button>
         <button class="btn-link" type="button" data-programa-veiculo="${esc(v.id)}">Novo plano</button>
       </footer>
     </article>`;
-  }).join("") || '<p class="vazio">Nenhum veículo ativo.</p>';
+  }).join("") || '<p class="vazio">Nenhum item ativo.</p>';
 
   const lista = alertas.filter((a) => noFiltro(a.veiculo));
   $("#geral-alertas").innerHTML = lista.length ? `<ul class="veic-alertas">${lista.map((a) => `<li class="veic-alerta g-${a.gravidade}">
@@ -207,7 +212,7 @@ function renderPreventivas() {
 
 // ---------------------------------------------------------------- marcadores
 function renderMarcadores() {
-  const qs = quadros.filter((q) => noFiltro(q.veiculo) && q.veiculo.ativo !== false);
+  const qs = quadros.filter((q) => noFiltro(q.veiculo) && q.veiculo.ativo !== false && V.usaLeitura(q.veiculo));
   $("#tab-marc tbody").innerHTML = qs.map((q) => {
     const v = q.veiculo, a = q.atual;
     const uso = [q.uso.kmDia ? `${V.numBR(q.uso.kmDia * 30)} km/mês` : "", q.uso.horasDia ? `${V.numBR(q.uso.horasDia * 30, 1)} h/mês` : ""].filter(Boolean).join(" · ") || "—";
@@ -304,8 +309,8 @@ function renderDespesas() {
     kpi("Manutenção", moeda(servicosVal), "preventiva, corretiva e peças"),
     kpi("Outras despesas", moeda(r.total - servicosVal), "combustível, IPVA, seguro..."),
     kpi("Média por mês", moeda(r.total / meses), `em ${meses} ${meses === 1 ? "mês com gasto" : "meses com gasto"}`),
-    ...(filtroVeiculo ? [kpi("Custo por km", porKm ? moeda(porKm) : "—", porKm ? "no período, pelas leituras" : "precisa de leituras no período")] : []),
-    ...(!filtroVeiculo && ativos().length > 1 ? [kpi("Por veículo", r.porVeiculo.slice(0, 2).map((x) => `${esc(nomeVeiculo(x.chave))}`).join(" · ") || "—",
+    ...(filtroVeiculo && V.usaKm(veiculoDe(filtroVeiculo)) ? [kpi("Custo por km", porKm ? moeda(porKm) : "—", porKm ? "no período, pelas leituras" : "precisa de leituras no período")] : []),
+    ...(!filtroVeiculo && ativos().length > 1 ? [kpi("Por item", r.porVeiculo.slice(0, 2).map((x) => `${esc(nomeVeiculo(x.chave))}`).join(" · ") || "—",
       r.porVeiculo.slice(0, 2).map((x) => moeda(x.total)).join(" · "))] : []),
   ].join("");
   $("#desp-cat").innerHTML = barras(r.porCategoria, (k) => k);
@@ -406,40 +411,47 @@ async function apagarArquivosDe(filtro) {
 const podeCompartilhar = (v) => !v.id || meu(v);
 const pessoasParaCompartilhar = (v) => pessoas.filter((x) => x.id !== (v.perfil_id || perfil.id));
 
-// ---------------------------------------------------------------- diálogo: veículo
+// Tipos e modelos de plano em grupos (<optgroup>)
+const tiposAgrupados = (atual) => V.GRUPOS_TIPO.map(([g, l]) => `<optgroup label="${esc(g)}">${opcoes(l, atual)}</optgroup>`).join("");
+const modeloOutros = (m) => /^(bike|filtro|ar-|anual)/.test(m.id);
+const modelosAgrupados = () => [["Veículos", (m) => !modeloOutros(m)], ["Outros itens", modeloOutros]]
+  .map(([g, f]) => `<optgroup label="${g}">${opcoes(V.MODELOS_PLANO.filter(f).map((m) => [m.id, m.nome]), "")}</optgroup>`).join("");
+
+// ---------------------------------------------------------------- diálogo: item (veículo, bike, filtro...)
 function abrirVeiculo(id) {
   const existente = veiculoDe(id);
   const v = existente ? { ...existente } : { tipo: "carro", medidor: "km", ativo: true };
   const docs = existente ? anexos.filter((a) => a.veiculo_id === v.id && !a.servico_id) : [];
   const dlg = $("#dlg-veiculo");
   dlg.innerHTML = `<form id="form-veiculo">
-    <div class="dlg-cab"><h2 id="titulo-veiculo">${existente ? esc(v.nome) : "Novo veículo"}</h2><button class="btn-link" data-fechar type="button">Fechar</button></div>
+    <div class="dlg-cab"><h2 id="titulo-veiculo">${existente ? esc(v.nome) : "Novo item"}</h2><button class="btn-link" data-fechar type="button">Fechar</button></div>
     <div class="dlg-corpo">
       <div class="campos">
-        <label class="c3">Nome / apelido<input name="nome" value="${esc(v.nome)}" required maxlength="80" placeholder="Ex.: Hilux, Moto do dia a dia, Trator"></label>
-        <label class="c3">Tipo<select name="tipo">${opcoes(V.TIPOS_VEICULO, v.tipo)}</select></label>
+        <label class="c3">Nome / apelido<input name="nome" value="${esc(v.nome)}" required maxlength="80" placeholder="Ex.: Hilux, Moto, Bike, Filtro da cozinha"></label>
+        <label class="c3">Tipo<select name="tipo">${tiposAgrupados(v.tipo)}</select></label>
         <label class="c2">Marca<input name="marca" value="${esc(v.marca)}" maxlength="60"></label>
         <label class="c2">Modelo<input name="modelo" value="${esc(v.modelo)}" maxlength="80"></label>
         <label class="c2">Ano<input name="ano" value="${esc(v.ano)}" maxlength="20" placeholder="2022/2023"></label>
-        <label class="c2">Placa<input name="placa" value="${esc(v.placa)}" maxlength="20"></label>
+        <label class="c2 so-motor">Placa<input name="placa" value="${esc(v.placa)}" maxlength="20"></label>
         <label class="c2">Chassi / nº de série<input name="chassi" value="${esc(v.chassi)}" maxlength="40"></label>
-        <label class="c2">Renavam<input name="renavam" value="${esc(v.renavam)}" maxlength="30"></label>
-        <label class="c3">O que ele marca<select name="medidor">${opcoes(V.MEDIDORES, v.medidor)}</select></label>
-        <label class="c3">Combustível<input name="combustivel" value="${esc(v.combustivel)}" maxlength="30" list="lista-combustivel"></label>
+        <label class="c2 so-motor">Renavam<input name="renavam" value="${esc(v.renavam)}" maxlength="30"></label>
+        <label class="c3">Controle<select name="medidor">${opcoes(V.MEDIDORES, v.medidor)}</select></label>
+        <label class="c3 so-motor">Combustível<input name="combustivel" value="${esc(v.combustivel)}" maxlength="30" list="lista-combustivel"></label>
         <datalist id="lista-combustivel"><option>Flex</option><option>Gasolina</option><option>Etanol</option><option>Diesel</option><option>Elétrico</option><option>Híbrido</option><option>GNV</option></datalist>
-        <label class="c3">Data de aquisição<input type="date" name="aquisicao" value="${esc(v.aquisicao)}"></label>
-        <label class="c3 veic-check"><input type="checkbox" name="ativo"${v.ativo !== false ? " checked" : ""}> Em uso (desmarque quando vender: o histórico fica guardado e os avisos param)</label>
+        <label class="c3">Data de aquisição / instalação<input type="date" name="aquisicao" value="${esc(v.aquisicao)}"></label>
+        <label class="c3 veic-check"><input type="checkbox" name="ativo"${v.ativo !== false ? " checked" : ""}> Em uso (desmarque quando vender ou deixar de usar: o histórico fica guardado e os avisos param)</label>
         <label class="c6">Observações<textarea name="observacao" rows="2" maxlength="2000">${esc(v.observacao)}</textarea></label>
-        ${existente ? "" : `<label class="c3">Leitura de hoje: km<input name="km0" inputmode="decimal" placeholder="opcional"></label>
-        <label class="c3">Leitura de hoje: horas<input name="horas0" inputmode="decimal" placeholder="opcional"></label>`}
+        ${existente ? "" : `<label class="c3 campo-km">Leitura de hoje: km<input name="km0" inputmode="decimal" placeholder="opcional"></label>
+        <label class="c3 campo-horas">Leitura de hoje: horas<input name="horas0" inputmode="decimal" placeholder="opcional"></label>`}
+        <p class="c6 dica" id="dica-medidor"></p>
       </div>
-      ${podeCompartilhar(v) ? `<fieldset class="bloco"><legend>Quem mais vê e lança neste veículo</legend>
+      ${podeCompartilhar(v) ? `<fieldset class="bloco"><legend>Quem mais vê e lança neste item</legend>
         <div class="opcoes veic-opcoes">${pessoasParaCompartilhar(v).map((x) => `<label><input type="checkbox" name="compartilhado_com" value="${esc(x.id)}"${(v.compartilhado_com || []).includes(x.id) ? " checked" : ""}> ${esc(x.nome)}</label>`).join("")
-          || '<span class="dica">Ninguém mais tem o módulo Veículos pessoais. Libere em Usuários e permissões.</span>'}</div>
-        <p class="dica">As pessoas marcadas veem o veículo, lançam leituras, serviços e despesas e recebem os avisos por e-mail. Só o dono altera o cadastro e o compartilhamento.</p></fieldset>`
-        : `<p class="dica">Veículo de ${esc(nomePessoa(v.perfil_id))}, compartilhado com você. Só o dono altera o cadastro.</p>`}
-      ${existente ? blocoAnexos(docs, "Documentos do veículo", "CRLV, manual, apólice do seguro, nota de compra. As notas de cada serviço ficam no próprio serviço.")
-        : '<p class="dica">Depois de salvar, anexe os documentos (CRLV, manual, apólice) e cadastre as preventivas.</p>'}
+          || '<span class="dica">Ninguém mais tem o módulo Manutenções. Libere em Usuários e permissões.</span>'}</div>
+        <p class="dica">As pessoas marcadas veem o item, lançam leituras, serviços e despesas e recebem os avisos por e-mail. Só o dono altera o cadastro e o compartilhamento.</p></fieldset>`
+        : `<p class="dica">Item de ${esc(nomePessoa(v.perfil_id))}, compartilhado com você. Só o dono altera o cadastro.</p>`}
+      ${existente ? blocoAnexos(docs, "Documentos", "Manual, nota de compra, garantia, CRLV, apólice do seguro. As notas de cada serviço ficam no próprio serviço.")
+        : '<p class="dica">Depois de salvar, anexe os documentos (manual, nota, garantia) e cadastre o plano de manutenção.</p>'}
     </div>
     <div class="dlg-rodape">
       ${existente && meu(v) ? '<button class="btn btn-perigo esquerda" type="button" id="btn-excluir-veiculo">Excluir</button>' : ""}
@@ -449,6 +461,22 @@ function abrirVeiculo(id) {
   </form>`;
   const form = $("#form-veiculo", dlg);
   if (existente) ligarAnexos(form, () => renderVeiculos());
+  // O tipo sugere o controle (veículo: km ou horas; o resto: só por tempo) enquanto a pessoa não escolher outro
+  let medidorEscolhido = !!existente;
+  const temDadosMotor = !!(existente && (v.placa || v.renavam || v.combustivel));
+  const ajustarItem = () => {
+    const motor = V.ehMotorizado({ tipo: form.tipo.value });
+    $$(".so-motor", form).forEach((x) => (x.hidden = !motor && !temDadosMotor));
+    const med = { medidor: form.medidor.value };
+    $$(".campo-km", form).forEach((x) => (x.hidden = !V.usaKm(med)));
+    $$(".campo-horas", form).forEach((x) => (x.hidden = !V.usaHoras(med)));
+    $("#dica-medidor", form).textContent = med.medidor === "tempo"
+      ? "Só por tempo: as preventivas contam em meses a partir da última vez feita (ex.: revisão anual da bike, refil do filtro a cada 6 meses). Não há leitura para lançar."
+      : "Com leitura: as preventivas vencem pelo que vier primeiro (tempo, km ou horas) e o site pede uma leitura a cada 3 meses.";
+  };
+  form.tipo.addEventListener("change", () => { if (!medidorEscolhido) form.medidor.value = V.medidorPadrao(form.tipo.value); ajustarItem(); });
+  form.medidor.addEventListener("change", () => { medidorEscolhido = true; ajustarItem(); });
+  ajustarItem();
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(form);
@@ -458,29 +486,30 @@ function abrirVeiculo(id) {
     if (dados.placa) dados.placa = dados.placa.toUpperCase();
     dados.ativo = f.get("ativo") === "on";
     if (podeCompartilhar(v)) dados.compartilhado_com = f.getAll("compartilhado_com").filter((id) => id !== dados.perfil_id);
-    if (!dados.nome) return avisar("Informe o nome do veículo.");
-    const km0 = numeroOuNull(f.get("km0")), h0 = numeroOuNull(f.get("horas0"));
+    if (!dados.nome) return avisar("Informe o nome do item.");
+    if (!V.ehMotorizado(dados) && !temDadosMotor) dados.placa = dados.renavam = dados.combustivel = null;
+    const km0 = V.usaKm(dados) ? numeroOuNull(f.get("km0")) : null, h0 = V.usaHoras(dados) ? numeroOuNull(f.get("horas0")) : null;
     try {
       const salvo = existente && !meu(v) ? v : await col("veiculos").salvar(dados); // compartilhado: só anexa documentos
       if (!existente && (km0 != null || h0 != null)) await col("veiculos_marcadores").salvar({ perfil_id: salvo.perfil_id, veiculo_id: salvo.id, data: hoje, km: km0, horas: h0, observacao: "Leitura do cadastro" });
       const arquivos = existente ? [...(form.arquivos?.files || [])] : [];
       if (arquivos.length) await enviarArquivos(arquivos, { veiculo: salvo });
-      avisar(existente ? "Veículo salvo." : "Veículo cadastrado. Agora cadastre as preventivas dele.");
+      avisar(existente ? "Item salvo." : "Item cadastrado. Agora monte o plano de manutenção dele.");
       dlg.close();
       await recarregar();
-      if (!existente) { filtroVeiculo = salvo.id; renderTudo(); irPara("preventivas"); }
+      if (!existente) { filtroVeiculo = salvo.id; renderTudo(); irPara("preventivas"); abrirPrograma(null, salvo.id); }
     } catch (err) {
       avisar("Não foi possível salvar: " + err.message);
     }
   });
   $("#btn-excluir-veiculo", form)?.addEventListener("click", async () => {
     const nServ = servicos.filter((s) => s.veiculo_id === v.id).length;
-    if (!confirm(`Excluir ${v.nome} e todo o histórico dele (${nServ} serviços e despesas, leituras, preventivas e arquivos)? Se só vendeu, prefira desmarcar "Em uso".`)) return;
+    if (!confirm(`Excluir ${v.nome} e todo o histórico dele (${nServ} serviços e despesas, leituras, preventivas e arquivos)? Se só vendeu ou deixou de usar, prefira desmarcar "Em uso".`)) return;
     try {
       await apagarArquivosDe((a) => a.veiculo_id === v.id);
       await col("veiculos").remover(v.id);
       dlg.close();
-      avisar("Veículo excluído.");
+      avisar("Item excluído.");
       await recarregar();
     } catch (err) {
       avisar("Não foi possível excluir: " + err.message);
@@ -490,18 +519,21 @@ function abrirVeiculo(id) {
 }
 
 // ---------------------------------------------------------------- diálogo: leitura (marcador)
-const selVeiculo = (atual, { soAtivos = true } = {}) =>
-  opcoes((soAtivos ? veiculos.filter((v) => v.ativo !== false || v.id === atual) : veiculos).map((v) => [v.id, v.nome]), atual);
+const selVeiculo = (atual, { soAtivos = true, soLeitura = false } = {}) =>
+  opcoes((soAtivos ? veiculos.filter((v) => v.ativo !== false || v.id === atual) : veiculos)
+    .filter((v) => !soLeitura || V.usaLeitura(v) || v.id === atual).map((v) => [v.id, v.nome]), atual);
 
 function abrirLeitura(veiculoId, leituraId = null) {
   const m = leituraId ? marcadores.find((x) => x.id === leituraId) : null;
-  const vid = (m && m.veiculo_id) || veiculoId || filtroVeiculo || (ativos()[0] || {}).id;
+  const comLeitura = ativos().filter(V.usaLeitura);
+  const vid = (m && m.veiculo_id) || veiculoId || (comLeitura.some((v) => v.id === filtroVeiculo) ? filtroVeiculo : (comLeitura[0] || {}).id);
+  if (!vid) return avisar("Nenhum item com leitura de km ou horas. Os itens só por tempo não têm leitura.");
   const dlg = $("#dlg-leitura");
   dlg.innerHTML = `<form id="form-leitura">
     <div class="dlg-cab"><h2 id="titulo-leitura">${m ? "Editar leitura" : "Lançar leitura"}</h2><button class="btn-link" data-fechar type="button">Fechar</button></div>
     <div class="dlg-corpo">
       <div class="campos">
-        <label class="c4">Veículo<select name="veiculo_id" required>${selVeiculo(vid)}</select></label>
+        <label class="c4">Item<select name="veiculo_id" required>${selVeiculo(vid, { soLeitura: true })}</select></label>
         <label class="c2">Data<input type="date" name="data" value="${esc((m && m.data) || hoje)}" max="${hoje}" required></label>
         <label class="c3 campo-km">Hodômetro (km)<input name="km" inputmode="decimal" value="${esc(num1(m && m.km))}" autocomplete="off"></label>
         <label class="c3 campo-horas">Horímetro (horas)<input name="horas" inputmode="decimal" value="${esc(num1(m && m.horas))}" autocomplete="off"></label>
@@ -523,7 +555,7 @@ function abrirLeitura(veiculoId, leituraId = null) {
     $(".campo-horas", form).hidden = !V.usaHoras(v);
     $("#leitura-anterior", form).textContent = q && q.atual
       ? `Última leitura: ${V.dataBR(q.atual.data)}${q.atual.km != null && V.usaKm(v) ? ` · ${V.kmBR(q.atual.km)}` : ""}${q.atual.horas != null && V.usaHoras(v) ? ` · ${V.horasBR(q.atual.horas)}` : ""}.`
-      : "Primeira leitura deste veículo.";
+      : "Primeira leitura deste item.";
   };
   form.veiculo_id.addEventListener("change", ajustar);
   ajustar();
@@ -568,9 +600,9 @@ function abrirPlano(id, veiculoId = null) {
     <div class="dlg-cab"><h2 id="titulo-plano">${existente ? esc(p.nome) : "Nova preventiva"}</h2><button class="btn-link" data-fechar type="button">Fechar</button></div>
     <div class="dlg-corpo">
       <div class="campos">
-        <label class="c3">Veículo<select name="veiculo_id" required>${selVeiculo(p.veiculo_id)}</select></label>
+        <label class="c3">Item<select name="veiculo_id" required>${selVeiculo(p.veiculo_id)}</select></label>
         <label class="c3">O que fazer<input name="nome" value="${esc(p.nome)}" required maxlength="120" list="lista-sugestoes" placeholder="Ex.: Troca de óleo do motor e filtro"></label>
-        <datalist id="lista-sugestoes">${V.SUGESTOES_PREVENTIVA.map((s) => `<option>${esc(s)}</option>`).join("")}</datalist>
+        <datalist id="lista-sugestoes"></datalist>
         <label class="c3">Plano de manutenção<select name="plano_manutencao_id">${selPrograma(p.veiculo_id, p.plano_manutencao_id)}</select></label>
         <label class="c3">Ação<select name="acao"><option value="">—</option>${opcoes(V.ACOES, p.acao || "")}</select></label>
       </div>
@@ -621,6 +653,7 @@ function abrirPlano(id, veiculoId = null) {
     const v = veiculoDe(form.veiculo_id.value);
     $$(".campo-km", form).forEach((x) => (x.hidden = !V.usaKm(v)));
     $$(".campo-horas", form).forEach((x) => (x.hidden = !V.usaHoras(v)));
+    $("#lista-sugestoes", form).innerHTML = V.sugestoesPara(v).map((x) => `<option>${esc(x)}</option>`).join("");
     const ult = existente && V.ultimaDoPlano(existente, servicos);
     $("#plano-ultima", form).textContent = ult && ult.servico
       ? `Já existe serviço registrado com esta preventiva (${V.dataBR(ult.data)}): ele é que vale como a última vez.`
@@ -765,14 +798,14 @@ function abrirPrograma(id, veiculoId = null) {
   dlg.innerHTML = `<form id="form-programa">
     <div class="dlg-cab"><h2 id="titulo-programa">${existente ? esc(g.nome) : "Novo plano de manutenção"}</h2><button class="btn-link" data-fechar type="button">Fechar</button></div>
     <div class="dlg-corpo">
-      ${existente ? "" : `<div class="campos"><label class="c6">Começar de um modelo (opcional)<select name="modelo"><option value="">Em branco</option>${opcoes(V.MODELOS_PLANO.map((m) => [m.id, m.nome]), "")}</select></label></div>`}
+      ${existente ? "" : `<div class="campos"><label class="c6">Começar de um modelo (opcional)<select name="modelo"><option value="">Em branco</option>${modelosAgrupados()}</select></label></div>`}
       <div class="campos">
-        <label class="c2">Veículo<select name="veiculo_id" required${existente ? " disabled" : ""}>${selVeiculo(g.veiculo_id)}</select></label>
+        <label class="c2">Item<select name="veiculo_id" required${existente ? " disabled" : ""}>${selVeiculo(g.veiculo_id)}</select></label>
         <label class="c4">Nome do plano<input name="nome" value="${esc(g.nome)}" required maxlength="120" placeholder="Ex.: Plano do manual, Manutenção preventiva 5.000 km"></label>
         <label class="c3">Tipo<select name="tipo">${opcoes(V.TIPOS_PLANO, g.tipo)}</select></label>
         <label class="c3">Como contar o próximo<select name="contagem">${opcoes(V.CONTAGENS, g.contagem)}</select></label>
       </div>
-      <fieldset class="bloco"><legend>Início da contagem (entrega do veículo ou quando o plano começou)</legend>
+      <fieldset class="bloco"><legend>Início da contagem (entrega, compra ou quando o plano começou)</legend>
         <div class="campos">
           <label class="c2">Data<input type="date" name="inicio_data" value="${esc(g.inicio_data)}"></label>
           <label class="c2 campo-km">Km<input name="inicio_km" inputmode="decimal" value="${esc(num1(g.inicio_km))}" placeholder="ex.: 0"></label>
@@ -785,7 +818,7 @@ function abrirPrograma(id, veiculoId = null) {
           <thead><tr><th rowspan="2">Atividade</th><th rowspan="2">Ação</th><th colspan="3" class="veic-cab-a">A cada (o que vencer primeiro)</th><th colspan="3" class="veic-prim veic-cab-p">1ª vez, se diferente</th><th rowspan="2"></th></tr>
           <tr><th>Meses</th><th class="campo-km">Km</th><th class="campo-horas">Horas</th><th class="veic-prim">Meses</th><th class="veic-prim campo-km">Km</th><th class="veic-prim campo-horas">Horas</th></tr></thead>
           <tbody id="ativs">${itens.map(linhaAtividade).join("")}</tbody></table></div>
-        <datalist id="lista-sugestoes-prog">${V.SUGESTOES_PREVENTIVA.map((x) => `<option>${esc(x)}</option>`).join("")}</datalist>
+        <datalist id="lista-sugestoes-prog"></datalist>
         <button class="btn btn-claro" type="button" id="btn-ativ">Adicionar atividade</button>
         <p class="dica" id="dica-ativ"></p>
       </fieldset>
@@ -794,8 +827,8 @@ function abrirPrograma(id, veiculoId = null) {
         <label class="c6">Observações (o que verificar antes de pilotar, uso severo...)<textarea name="observacao" rows="2" maxlength="2000">${esc(g.observacao)}</textarea></label>
         <label class="c6 veic-check"><input type="checkbox" name="ativo"${g.ativo !== false ? " checked" : ""}> Ativo (desmarque para parar os avisos sem perder o histórico)</label>
       </div>
-      ${existente && outros.length ? `<fieldset class="bloco"><legend>Copiar este plano para outro veículo</legend>
-        <div class="campos"><label class="c3">Veículo<select name="copiar_para">${opcoes(outros.map((v) => [v.id, v.nome]), "")}</select></label>
+      ${existente && outros.length ? `<fieldset class="bloco"><legend>Copiar este plano para outro item</legend>
+        <div class="campos"><label class="c3">Item<select name="copiar_para">${opcoes(outros.map((v) => [v.id, v.nome]), "")}</select></label>
         <span class="c3 veic-alinhar"><button class="btn btn-claro" type="button" id="btn-copiar-prog">Copiar</button></span></div>
         <p class="dica">Copia as atividades e os intervalos, sem as baixas.</p></fieldset>` : ""}
     </div>
@@ -813,10 +846,14 @@ function abrirPrograma(id, veiculoId = null) {
     $$(".campo-horas", form).forEach((x) => (x.hidden = !V.usaHoras(v)));
     $(".veic-cab-a", form).colSpan = 1 + (V.usaKm(v) ? 1 : 0) + (V.usaHoras(v) ? 1 : 0);
     $(".veic-cab-p", form).colSpan = 1 + (V.usaKm(v) ? 1 : 0) + (V.usaHoras(v) ? 1 : 0);
+    $("#lista-sugestoes-prog", form).innerHTML = V.sugestoesPara(v).map((x) => `<option>${esc(x)}</option>`).join("");
     const n = $$("#ativs tr", form).length;
     $("#btn-ativ", form).hidden = simples && n >= 1;
     $("#leg-ativ", form).textContent = simples ? "O item do plano (dá baixa nele a cada vez)" : `Atividades (${n})`;
-    $("#dica-ativ", form).textContent = simples ? "Plano simples: um item só, ex.: Manutenção preventiva 5.000 km, a cada 5.000 km ou 6 meses."
+    const soTempo = !V.usaLeitura(v);
+    $("#dica-ativ", form).textContent = simples
+      ? (soTempo ? "Plano simples: um item só, ex.: Revisão anual da bike, a cada 12 meses." : "Plano simples: um item só, ex.: Manutenção preventiva 5.000 km, a cada 5.000 km ou 6 meses.")
+      : soTempo ? "Uma linha por atividade: o que fazer, a ação e a cada quantos meses (este item é controlado só por tempo)."
       : "Uma linha por atividade: o que fazer, a ação e a cada quanto. Vale o que vencer primeiro (meses, km ou horas).";
   };
   form.addEventListener("change", (e) => {
@@ -943,12 +980,12 @@ function abrirServico(id, { veiculoId = null, planoId = null, planoIds = null, p
     <div class="dlg-cab"><h2 id="titulo-servico">${existente ? esc(s.descricao) : despesa ? "Nova despesa" : "Registrar serviço"}</h2><button class="btn-link" data-fechar type="button">Fechar</button></div>
     <div class="dlg-corpo">
       <div class="campos">
-        <label class="c2">Veículo<select name="veiculo_id" required>${selVeiculo(s.veiculo_id, { soAtivos: !existente })}</select></label>
+        <label class="c2">Item<select name="veiculo_id" required>${selVeiculo(s.veiculo_id, { soAtivos: !existente })}</select></label>
         <label class="c2">Tipo<select name="tipo">${opcoes(V.TIPOS_SERVICO, s.tipo)}</select></label>
         <label class="c2">Data<input type="date" name="data" value="${esc(s.data)}" max="${V.somarDias(hoje, 1)}" required></label>
         <label class="c4 descricao">Descrição<input name="descricao" value="${esc(s.descricao)}" required maxlength="200" placeholder="Ex.: Revisão dos 40.000 km"></label>
         <label class="c2">Valor total (R$)<input name="valor" inputmode="decimal" value="${s.valor != null ? esc(String(s.valor).replace(".", ",")) : ""}"></label>
-        <label class="c2 so-despesa">Categoria<select name="categoria">${opcoes(V.CATEGORIAS_DESPESA, s.categoria || "Combustível")}</select></label>
+        <label class="c2 so-despesa">Categoria<select name="categoria">${opcoes(V.CATEGORIAS_DESPESA, s.categoria || (V.ehMotorizado(veiculoDe(s.veiculo_id)) ? "Combustível" : "Outros"))}</select></label>
         <label class="c2 campo-km">Km no dia<input name="km" inputmode="decimal" value="${esc(num1(s.km))}"></label>
         <label class="c2 campo-horas">Horas no dia<input name="horas" inputmode="decimal" value="${esc(num1(s.horas))}"></label>
         <span class="c6 veic-quebra" aria-hidden="true"></span>
@@ -969,9 +1006,9 @@ function abrirServico(id, { veiculoId = null, planoId = null, planoIds = null, p
         <div class="campos veic-mt fin-campos">
           <label class="c2">Pago com<select name="fin_forma">${opcoes([["pix", "Pix"], ["debito", "Débito"], ["cartao", "Cartão de crédito"], ["dinheiro", "Dinheiro"], ["outro", "Outro"]], s.gasto_forma || "pix")}</select></label>
           <label class="c2 fin-parcelas">Parcelas no cartão<input name="fin_parcelas" inputmode="numeric" value="1"></label>
-          <label class="c2">Categoria lá<input value="Transporte" disabled></label>
+          <label class="c2">Categoria lá<input name="fin_categoria" value="Transporte" disabled></label>
         </div>
-        <p class="dica">Entra como gasto na categoria Transporte (subcategoria pelo tipo: combustível, manutenção do carro, IPVA...).</p></fieldset>` : ""}
+        <p class="dica" id="fin-dica"></p></fieldset>` : ""}
       ${blocoAnexos(docs, "Nota fiscal, fotos e documentos", "A nota, o orçamento, fotos da peça trocada ou o XML da NF-e.")}
     </div>
     <div class="dlg-rodape">
@@ -993,6 +1030,11 @@ function abrirServico(id, { veiculoId = null, planoId = null, planoIds = null, p
     if (form.fin_lancar) {
       $(".fin-campos", form).hidden = !form.fin_lancar.checked;
       $(".fin-parcelas", form).hidden = form.fin_forma.value !== "cartao";
+      const cf = V.categoriaFinancas(v, { tipo: form.tipo.value, categoria: form.categoria.value });
+      form.fin_categoria.value = [cf.categoria, cf.subcategoria].filter(Boolean).join(" › ");
+      $("#fin-dica", form).textContent = V.ehMotorizado(v)
+        ? "Entra como gasto na categoria Transporte (subcategoria pelo tipo: combustível, manutenção do carro, IPVA...)."
+        : `Entra como gasto em ${form.fin_categoria.value}, pelo tipo do item.`;
     }
     const q = quadroDe(v.id);
     const doVeiculo = planos.filter((p) => p.veiculo_id === v.id && (p.ativo !== false || marcados.has(p.id)))
@@ -1010,7 +1052,7 @@ function abrirServico(id, { veiculoId = null, planoId = null, planoIds = null, p
         <button class="btn-link" type="button" data-marcar="${esc(lista.map((p) => p.id).join(","))}">Marcar todas</button>
         <button class="btn-link" type="button" data-desmarcar="${esc(lista.map((p) => p.id).join(","))}">Desmarcar</button></span>` : ""}</p>` : ""}
         <div class="opcoes veic-opcoes">${lista.map(caixa).join("")}</div></div>`;
-    }).join("") : '<p class="dica">Este veículo ainda não tem plano de manutenção nem preventivas cadastradas.</p>';
+    }).join("") : '<p class="dica">Este item ainda não tem plano de manutenção nem preventivas cadastradas.</p>';
   };
   const somar = () => {
     const vals = $$(".veic-item", form).map((l) => numeroOuNull(l.querySelector("[name=item_valor]").value)).filter((x) => x != null);
@@ -1020,7 +1062,7 @@ function abrirServico(id, { veiculoId = null, planoId = null, planoIds = null, p
   };
   form.addEventListener("change", (e) => {
     if (e.target.name === "planos") e.target.checked ? marcados.add(e.target.value) : marcados.delete(e.target.value);
-    if (["veiculo_id", "tipo", "fin_lancar", "fin_forma"].includes(e.target.name)) ajustar();
+    if (["veiculo_id", "tipo", "categoria", "fin_lancar", "fin_forma"].includes(e.target.name)) ajustar();
   });
   form.addEventListener("input", (e) => { if (e.target.name === "item_valor" || e.target.name === "valor") somar(); });
   $("#btn-item", form).addEventListener("click", () => { $("#itens", form).insertAdjacentHTML("beforeend", linhaItem()); $("#itens .veic-item:last-child input", form).focus(); });
@@ -1067,7 +1109,7 @@ function abrirServico(id, { veiculoId = null, planoId = null, planoIds = null, p
         const forma = form.fin_forma.value;
         const g = await armazem.financas.salvarGasto({ perfil_id: perfil.id, data: dados.data, valor: dados.valor, forma,
           parcelas: forma === "cartao" ? form.fin_parcelas.value : 1, descricao: `${v.nome}: ${dados.descricao}`.slice(0, 120),
-          categoria: "Transporte", subcategoria: V.subcategoriaFinancas(dados), essencial: true,
+          ...V.categoriaFinancas(v, dados), essencial: true,
           observacao: [dados.fornecedor, dados.nota ? `NF ${dados.nota}` : ""].filter(Boolean).join(" · ") || null });
         dados.gasto_id = g.id;
       }
@@ -1098,7 +1140,7 @@ function abrirServico(id, { veiculoId = null, planoId = null, planoIds = null, p
 
 // ---------------------------------------------------------------- planilhas
 function csvServicos(lista, nome) {
-  baixarCsv(nome, ["Data", "Veículo", "Tipo", "Categoria", "Descrição", "Km", "Horas", "Valor", "Oficina / loja", "Nota fiscal", "Preventivas feitas", "Peças e serviços", "Observações"],
+  baixarCsv(nome, ["Data", "Item", "Tipo", "Categoria", "Descrição", "Km", "Horas", "Valor", "Oficina / loja", "Nota fiscal", "Preventivas feitas", "Peças e serviços", "Observações"],
     lista.map((s) => [V.dataBR(s.data), nomeVeiculo(s.veiculo_id), rotuloTipo(V.TIPOS_SERVICO, s.tipo), V.categoriaDe(s), s.descricao, s.km, s.horas,
       s.valor == null ? null : Number(s.valor), s.fornecedor, s.nota, (s.planos || []).map((id) => planos.find((p) => p.id === id)).filter(Boolean).map(nomeAtividade).join(", "),
       (s.itens || []).map((i) => `${i.descricao}${i.valor != null ? ` (${moeda(i.valor)})` : ""}`).join("; "), s.observacao]));

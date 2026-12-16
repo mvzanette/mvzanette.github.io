@@ -1,4 +1,4 @@
-// Avisos dos veículos pessoais por e-mail (executado todo dia pelo GitHub Actions, .github/workflows/alertas-veiculos.yml).
+// Avisos do módulo Manutenções (antes "Veículos pessoais") por e-mail (executado todo dia pelo GitHub Actions, .github/workflows/alertas-veiculos.yml).
 // Para cada pessoa com veículos: preventivas vencidas ou dentro da antecedência do aviso (por tempo, km ou horas) e
 // leituras de km/horas com mais de 3 meses (ou perto disso). As contas são as mesmas da tela (area/veiculos-regras.js).
 // Um e-mail por pessoa, só quando há aviso novo; o que está vencido volta uma vez por semana até ser resolvido.
@@ -6,7 +6,7 @@
 //
 // Teste local, sem banco e sem envio:  node ferramentas/alertas-veiculos.mjs --teste
 
-import { quadroVeiculo, alertasVeiculos, dataBR, hojeISO, somarDias, kmBR, horasBR, usaKm, usaHoras } from "../area/veiculos-regras.js";
+import { quadroVeiculo, alertasVeiculos, dataBR, hojeISO, somarDias, kmBR, horasBR, usaKm, usaHoras, usaLeitura } from "../area/veiculos-regras.js";
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: CHAVE, GMAIL_USUARIO, GMAIL_SENHA_APP, ALERTA_LINK } = process.env;
 const TESTE = process.argv.includes("--teste");
@@ -56,34 +56,33 @@ export function montarEmail(nome, { alertas, novos, quadros }) {
   const prox = alertas.filter((a) => a.gravidade !== "vencida");
   const novo = new Set(novos.map((a) => a.chave));
   const assunto = venc.length
-    ? `Veículos: ${venc.length} ${venc.length === 1 ? "aviso vencido" : "avisos vencidos"}${prox.length ? ` e ${prox.length} ${prox.length === 1 ? "próximo" : "próximos"}` : ""}`
-    : `Veículos: ${prox.length} ${prox.length === 1 ? "manutenção ou leitura próxima" : "manutenções ou leituras próximas"}`;
+    ? `Manutenções: ${venc.length} ${venc.length === 1 ? "aviso vencido" : "avisos vencidos"}${prox.length ? ` e ${prox.length} ${prox.length === 1 ? "próximo" : "próximos"}` : ""}`
+    : `Manutenções: ${prox.length} ${prox.length === 1 ? "manutenção ou leitura próxima" : "manutenções ou leituras próximas"}`;
   const leitura = (q) => (q.atual ? `${[usaKm(q.veiculo) && q.atual.km != null ? kmBR(q.atual.km) : "", usaHoras(q.veiculo) && q.atual.horas != null ? horasBR(q.atual.horas) : ""].filter(Boolean).join(" · ")} em ${dataBR(q.atual.data)}` : "sem leitura");
+  const comLeitura = quadros.filter((q) => usaLeitura(q.veiculo));
   const linhaTexto = (a) => `- ${novo.has(a.chave) ? "[NOVO] " : ""}${a.titulo}. ${a.texto}${reprogTexto(a)}`;
   const texto = [
     `Olá, ${nome}.`,
     "",
     ...(venc.length ? ["VENCIDOS", ...venc.map(linhaTexto), ""] : []),
     ...(prox.length ? ["PRÓXIMOS", ...prox.map(linhaTexto), ""] : []),
-    "Leitura atual de cada veículo:",
-    ...quadros.map((q) => `- ${q.veiculo.nome}: ${leitura(q)}`),
-    "",
-    "Lembre: a quilometragem e as horas precisam ser lançadas pelo menos a cada 3 meses.",
+    ...(comLeitura.length ? ["Leitura atual de cada item com km ou horas:", ...comLeitura.map((q) => `- ${q.veiculo.nome}: ${leitura(q)}`), "",
+      "Lembre: a quilometragem e as horas precisam ser lançadas pelo menos a cada 3 meses."] : []),
     `Lançar leitura ou registrar o serviço: ${PAGINA}`,
   ].join("\n");
   // Preventiva ou plano: link para reprogramar (adiar ou mudar a data) direto na página
   const reprog = (a) => (a.tipo === "programa" ? `${PAGINA}#reprogramar=${a.programa.id}` : a.tipo === "preventiva" ? `${PAGINA}#reprogramar=${a.plano.id}` : null);
   const item = (a) => `<li style="margin:0 0 10px"><b>${escapar(a.titulo)}</b>${novo.has(a.chave) ? ' <span style="background:#f5b800;color:#111;padding:1px 6px;font-size:11px;font-weight:bold">NOVO</span>' : ""}<br><span style="color:#59616a">${escapar(a.texto)}</span>${reprog(a) ? `<br><a href="${reprog(a)}" style="color:#8a6400;font-size:13px">Reprogramar esta preventiva</a>` : ""}</li>`;
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1e2125;max-width:640px">
-  <div style="background:#16181b;color:#fff;padding:16px 20px;border-bottom:4px solid #f5b800"><b>Veículos pessoais</b> · avisos de manutenção</div>
+  <div style="background:#16181b;color:#fff;padding:16px 20px;border-bottom:4px solid #f5b800"><b>Manutenções</b> · avisos</div>
   <div style="padding:20px">
     <p>Olá, ${escapar(nome)}.</p>
     ${venc.length ? `<h3 style="color:#c62828;margin:18px 0 8px">Vencidos</h3><ul style="padding-left:18px">${venc.map(item).join("")}</ul>` : ""}
     ${prox.length ? `<h3 style="color:#8a6400;margin:18px 0 8px">Próximos</h3><ul style="padding-left:18px">${prox.map(item).join("")}</ul>` : ""}
-    <h3 style="margin:18px 0 8px">Leitura atual</h3>
-    <ul style="padding-left:18px">${quadros.map((q) => `<li>${escapar(q.veiculo.nome)}: ${escapar(leitura(q))}</li>`).join("")}</ul>
-    <p style="color:#59616a;font-size:13px">A quilometragem e as horas precisam ser lançadas pelo menos a cada 3 meses.</p>
-    <p><a href="${PAGINA}" style="display:inline-block;background:#f5b800;color:#111214;padding:10px 18px;text-decoration:none;font-weight:bold">Abrir Veículos pessoais</a></p>
+    ${comLeitura.length ? `<h3 style="margin:18px 0 8px">Leitura atual</h3>
+    <ul style="padding-left:18px">${comLeitura.map((q) => `<li>${escapar(q.veiculo.nome)}: ${escapar(leitura(q))}</li>`).join("")}</ul>
+    <p style="color:#59616a;font-size:13px">A quilometragem e as horas precisam ser lançadas pelo menos a cada 3 meses.</p>` : ""}
+    <p><a href="${PAGINA}" style="display:inline-block;background:#f5b800;color:#111214;padding:10px 18px;text-decoration:none;font-weight:bold">Abrir Manutenções</a></p>
   </div></div>`;
   return { assunto, texto, html };
 }
@@ -111,7 +110,7 @@ async function principal() {
     return;
   }
   if (!GMAIL_USUARIO || !GMAIL_SENHA_APP) {
-    console.log("Sem GMAIL_USUARIO e GMAIL_SENHA_APP nos secrets do GitHub: os avisos dos veículos não são enviados.");
+    console.log("Sem GMAIL_USUARIO e GMAIL_SENHA_APP nos secrets do GitHub: os avisos de manutenção não são enviados.");
     return;
   }
   const [veiculos, marcadores, planos, servicos, avisos, perfis] = await Promise.all([
@@ -126,7 +125,7 @@ async function principal() {
   const programas = await rest("veiculos_planos_manutencao?select=*").catch(() => []);
   const enviados = new Set(avisos.map((a) => a.chave));
   const lista = avisosPorPessoa({ veiculos, marcadores, planos, servicos, programas, enviados });
-  console.log(`${lista.size} pessoa(s) com aviso novo dos veículos hoje (${dataBR(hoje)}).`);
+  console.log(`${lista.size} pessoa(s) com aviso novo de manutenção hoje (${dataBR(hoje)}).`);
   if (!lista.size) return;
 
   const { default: nodemailer } = await import("nodemailer");
@@ -137,7 +136,7 @@ async function principal() {
     if (!p || !p.email) continue;
     const m = montarEmail((p.nome || p.email).split(" ")[0], x);
     try {
-      await correio.sendMail({ from: `"Veículos pessoais" <${GMAIL_USUARIO}>`, to: p.email, replyTo: GMAIL_USUARIO, subject: m.assunto, text: m.texto, html: m.html });
+      await correio.sendMail({ from: `"Manutenções" <${GMAIL_USUARIO}>`, to: p.email, replyTo: GMAIL_USUARIO, subject: m.assunto, text: m.texto, html: m.html });
       await rest("veiculos_avisos?on_conflict=chave", {
         method: "POST",
         headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
