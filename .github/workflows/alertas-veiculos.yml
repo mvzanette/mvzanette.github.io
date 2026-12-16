@@ -1,11 +1,15 @@
 name: Avisos de manutenção (Manutenções)
 
-# Todos os dias às 7h30 (Brasília): manda por e-mail as preventivas dos veículos vencidas ou próximas (por tempo, km ou
-# horas) e as leituras de km/horas com mais de 3 meses, pelo Gmail. Também pode ser executado manualmente em
+# Todos os dias às 7h30 (Brasília): manda por e-mail as preventivas vencidas ou próximas (por tempo, km ou horas) e as
+# leituras de km/horas com mais de 3 meses, pelo Gmail. Também pode ser executado manualmente em
 # Actions → "Avisos de manutenção (Manutenções)" → "Run workflow".
+# O GitHub atrasa muito os agendamentos (em 12/2026 a rotina das 7h30 rodou entre 21h e 5h): as outras duas horas são
+# reserva. O mesmo aviso não sai duas vezes (cada aviso enviado fica em veiculos_avisos).
 on:
   schedule:
-    - cron: "30 10 * * *"
+    - cron: "34 10 * * *"
+    - cron: "17 14 * * *"
+    - cron: "47 19 * * *"
   workflow_dispatch:
 
 permissions:
