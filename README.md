@@ -423,8 +423,10 @@ altera o cadastro.
   (veículo: Transporte; bike e esporte: Saúde › Academia e esporte; eletrônico: Eletrônicos; casa, filtro e o resto: Casa ›
   Manutenção e reparos; `categoriaFinancas`); editar ou excluir aqui atualiza o gasto de lá (`veiculos_servicos.gasto_id`).
 - **Avisos:** no Início (card e janela de tarefas pendentes, tipo "Manutenções: preventivas e leituras") e por e-mail pela rotina
-  `.github/workflows/alertas-veiculos.yml` (7h30, Gmail, mesmos secrets dos avisos de ART). Um e-mail por pessoa, só quando
-  surge aviso novo; o que está vencido volta uma vez por semana. As contas ficam em `area/veiculos-regras.js` (as mesmas na
+  `.github/workflows/alertas-veiculos.yml` (7h30, com reservas às 11h17 e 16h47 porque o GitHub atrasa os agendamentos;
+  Gmail, mesmos secrets dos avisos de ART). Um e-mail por pessoa, só quando surge aviso novo (próxima: uma vez, ao entrar
+  na antecedência; vencida: no dia e depois uma vez por semana, na primeira rodada de cada semana ISO); o e-mail traz todos
+  os avisos em aberto, com NOVO nos que dispararam o envio. Não vai junto do informativo diário (que é do banco). As contas ficam em `area/veiculos-regras.js` (as mesmas na
   tela e no e-mail). Teste sem banco: `node ferramentas/alertas-veiculos.mjs --teste`.
 - Banco: tabelas `veiculos`, `veiculos_marcadores`, `veiculos_planos`, `veiculos_planos_manutencao`, `veiculos_servicos`,
   `veiculos_anexos` e `veiculos_avisos` (no fim de `supabase/schema.sql`).

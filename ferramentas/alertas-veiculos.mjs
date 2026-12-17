@@ -26,7 +26,9 @@ async function rest(caminho, opcoes = {}) {
     },
   });
   if (!resposta.ok) throw new Error(`Supabase ${resposta.status}: ${await resposta.text()}`);
-  return resposta.status === 204 ? null : resposta.json();
+  // Gravação com "return=minimal" volta 201 sem corpo: não é erro (antes o e-mail saía e a rotina acusava falha)
+  const corpo = await resposta.text();
+  return corpo ? JSON.parse(corpo) : null;
 }
 
 const escapar = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
