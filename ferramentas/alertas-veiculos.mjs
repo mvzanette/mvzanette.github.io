@@ -35,7 +35,8 @@ const escapar = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;"
 
 // Avisos de cada pessoa: { perfil_id: { alertas, novos, quadros } }. Cada veículo avisa o dono e as pessoas com quem ele
 // foi compartilhado; a chave guardada leva o id da pessoa (novos = chaves ainda não enviadas a ela).
-export function avisosPorPessoa({ veiculos, marcadores, planos, servicos, programas = [], enviados = new Set(), dia = hoje }) {
+// Situação de cada pessoa (todos os avisos em aberto, novos ou não): { perfil_id: { alertas, quadros } }
+export function situacaoPorPessoa({ veiculos, marcadores, planos, servicos, programas = [], dia = hoje }) {
   const porPessoa = new Map();
   for (const v of veiculos.filter((x) => x.ativo !== false)) {
     const q = quadroVeiculo(v, { marcadores, planos, servicos, programas, hoje: dia });
@@ -45,13 +46,23 @@ export function avisosPorPessoa({ veiculos, marcadores, planos, servicos, progra
     }
   }
   const r = new Map();
-  for (const [perfilId, quadros] of porPessoa) {
-    const alertas = alertasVeiculos(quadros, dia).map((a) => ({ ...a, chave: `${perfilId}|${a.chave}` }));
-    const novos = alertas.filter((a) => !enviados.has(a.chave));
-    if (novos.length) r.set(perfilId, { alertas, novos, quadros });
+  for (const [perfilId, quadros] of porPessoa)
+    r.set(perfilId, { quadros, alertas: alertasVeiculos(quadros, dia).map((a) => ({ ...a, chave: `${perfilId}|${a.chave}` })) });
+  return r;
+}
+
+// Avisos para o e-mail: só as pessoas com aviso novo (chave ainda não enviada a ela)
+export function avisosPorPessoa({ enviados = new Set(), ...dados }) {
+  const r = new Map();
+  for (const [perfilId, x] of situacaoPorPessoa(dados)) {
+    const novos = x.alertas.filter((a) => !enviados.has(a.chave));
+    if (novos.length) r.set(perfilId, { ...x, novos });
   }
   return r;
 }
+
+// Linha guardada em veiculos_resumo (lida pelo informativo diário do banco, supabase/schema.sql)
+export const resumoAlerta = (a) => ({ gravidade: a.gravidade, tipo: a.tipo, item: a.veiculo.nome, titulo: a.titulo, texto: a.texto, vence: a.vence || null });
 
 export function montarEmail(nome, { alertas, novos, quadros }) {
   const venc = alertas.filter((a) => a.gravidade === "vencida");
@@ -111,10 +122,6 @@ async function principal() {
     console.log("Sem SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY nos secrets do GitHub: nada a fazer.");
     return;
   }
-  if (!GMAIL_USUARIO || !GMAIL_SENHA_APP) {
-    console.log("Sem GMAIL_USUARIO e GMAIL_SENHA_APP nos secrets do GitHub: os avisos de manutenção não são enviados.");
-    return;
-  }
   const [veiculos, marcadores, planos, servicos, avisos, perfis] = await Promise.all([
     rest("veiculos?select=*&ativo=is.true"),
     rest("veiculos_marcadores?select=veiculo_id,data,km,horas,id"),
@@ -125,6 +132,21 @@ async function principal() {
   ]);
   // Planos de manutenção (as atividades de um plano saem num aviso só); antes do SQL deles, segue sem
   const programas = await rest("veiculos_planos_manutencao?select=*").catch(() => []);
+  // Situação de hoje de cada pessoa, para o bloco Manutenções do informativo diário (quem não tem mais item fica vazio)
+  const situacao = situacaoPorPessoa({ veiculos, marcadores, planos, servicos, programas });
+  const linhas = perfis.map((p) => ({ perfil_id: p.id, gerado_em: new Date().toISOString(),
+    alertas: ((situacao.get(p.id) || {}).alertas || []).map(resumoAlerta) }));
+  try {
+    await rest("veiculos_resumo?on_conflict=perfil_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(linhas) });
+    console.log(`Situação gravada para o informativo diário (${linhas.filter((l) => l.alertas.length).length} pessoa(s) com aviso).`);
+  } catch (err) {
+    console.error(`Não gravou a situação para o informativo (rodou o SQL de veiculos_resumo?): ${err.message}`);
+  }
+
+  if (!GMAIL_USUARIO || !GMAIL_SENHA_APP) {
+    console.log("Sem GMAIL_USUARIO e GMAIL_SENHA_APP nos secrets do GitHub: os avisos de manutenção não são enviados.");
+    return;
+  }
   const enviados = new Set(avisos.map((a) => a.chave));
   const lista = avisosPorPessoa({ veiculos, marcadores, planos, servicos, programas, enviados });
   console.log(`${lista.size} pessoa(s) com aviso novo de manutenção hoje (${dataBR(hoje)}).`);
