@@ -1120,6 +1120,8 @@ declare
   assunto text; texto text; html text;
   -- acerto de caixa (dias 17 a 20, enquanto não for marcado realizado ou descartado no caixa)
   cx public.caixa_config; cx_mes jsonb; cx_inicio date; cx_nomes text; cx_txt text; cx_html text;
+  -- manutenções (situação gravada pela rotina diária do módulo em veiculos_resumo)
+  mn_alertas jsonb; mn_em timestamptz; mn_n int := 0; mn_venc int := 0; mn_ocultas int := 0; mn_txt text; mn_html text;
   td text := 'padding:8px 10px;border-bottom:1px solid #e6e6e6;vertical-align:top;font-size:13px;line-height:1.4';
   th text := 'padding:7px 10px;background:#111214;color:#ffffff;font-size:11px;letter-spacing:1px;text-transform:uppercase;text-align:left';
   cinza text := 'color:#6b6e73;font-size:12px';
@@ -1259,8 +1261,33 @@ begin
     into cx_txt, cx_html;
   end if;
 
-  if nd = 0 and na = 0 and cx_txt is null then
-    return 'Nenhuma demanda em andamento, nenhuma ART pedindo ação e nenhum acerto de caixa a lembrar: o informativo não foi enviado.';
+  -- ---------------- manutenções (módulo Manutenções): a rotina diária do GitHub (ferramentas/alertas-veiculos.mjs) grava
+  -- os avisos em aberto de cada pessoa em veiculos_resumo. Aqui: as próximas todo dia; as vencidas no dia em que vencem e
+  -- depois uma vez por semana, no mesmo dia da semana (vencida sem data, como só por km: às segundas-feiras).
+  if to_regclass('public.veiculos_resumo') is not null then
+    execute 'select r.alertas, r.gerado_em from public.veiculos_resumo r join public.perfis p on p.id = r.perfil_id
+             where lower(p.email) = ''mvszanette@gmail.com'' order by r.gerado_em desc limit 1' into mn_alertas, mn_em;
+  end if;
+  with a as (
+    select e.j ->> 'gravidade' as grav, e.j ->> 'titulo' as a_titulo, e.j ->> 'texto' as a_texto, (e.j ->> 'vence')::date as vence, e.ord
+    from jsonb_array_elements(coalesce(mn_alertas, '[]'::jsonb)) with ordinality as e(j, ord)
+  ), b as (
+    select *, grav = 'proxima' or case when vence is not null and vence <= hoje then (hoje - vence) % 7 = 0
+                                       else extract(isodow from hoje) = 1 end as mostrar
+    from a
+  )
+  select count(*) filter (where mostrar), count(*) filter (where mostrar and grav = 'vencida'), count(*) filter (where not mostrar),
+    string_agg('• ' || case when grav = 'vencida' then '[VENCIDA] ' else '' end || a_titulo || '. ' || a_texto, E'\n' order by grav desc, ord) filter (where mostrar),
+    string_agg('<tr><td style="' || td || ';white-space:nowrap"><span style="display:inline-block;padding:2px 6px;font-weight:bold;'
+        || case when grav = 'vencida' then 'background:#fbe5e3;color:#b3261e">Vencida' else 'background:#fff6d6;color:#5c4500">Próxima' end
+        || '</span>' || coalesce('<br><span style="' || cinza || '">' || to_char(vence, 'DD/MM/YY') || '</span>', '') || '</td>'
+        || '<td style="' || td || '"><b>' || public.html_esc(a_titulo) || '</b><br><span style="' || cinza || '">' || public.html_esc(a_texto) || '</span></td></tr>',
+      '' order by grav desc, ord) filter (where mostrar)
+    into mn_n, mn_venc, mn_ocultas, mn_txt, mn_html
+    from b;
+
+  if nd = 0 and na = 0 and cx_txt is null and mn_n = 0 then
+    return 'Nenhuma demanda em andamento, nenhuma ART pedindo ação, nenhum acerto de caixa a lembrar e nenhuma manutenção a avisar: o informativo não foi enviado.';
   end if;
   select string_agg('<li style="margin-bottom:4px">' || public.html_esc(l) || '</li>', '') into alertas_html
     from unnest(string_to_array(alertas_txt, E'\n')) as l;
@@ -1268,7 +1295,9 @@ begin
   assunto := case when cx_txt is not null then 'ACERTO DE CAIXA – financeiro ' || cx_nomes || ' · ' else '' end
     || 'INFORMATIVO DIÁRIO (' || to_char(hoje, 'DD/MM') || ') – '
     || case nd when 0 then 'nenhuma demanda em andamento' when 1 then '1 demanda em andamento' else nd || ' demandas em andamento' end
-    || ' · ' || case na when 0 then 'nenhuma ART pede ação' when 1 then '1 ART pede ação' else na || ' ARTs pedem ação' end;
+    || ' · ' || case na when 0 then 'nenhuma ART pede ação' when 1 then '1 ART pede ação' else na || ' ARTs pedem ação' end
+    || case when mn_n > 0 then ' · ' || mn_n || case when mn_n = 1 then ' manutenção' else ' manutenções' end
+            || case when mn_venc > 0 then ' (' || mn_venc || case when mn_venc = 1 then ' vencida)' else ' vencidas)' end else '' end else '' end;
 
   texto := 'INFORMATIVO DIÁRIO – ' || to_char(hoje, 'DD/MM/YYYY') || E'\n' || 'Marcos Zanette · Engenharia Mecânica' || E'\n\n'
     || coalesce('ACERTO DE CAIXA – FINANCEIRO ' || upper(cx_nomes) || E'\n' || cx_txt || E'\n\n', '')
@@ -1280,9 +1309,14 @@ begin
             else 'Sem ação definida: ' || na_sem || ' · Vencidas sem baixa: ' || na_venc || ' · Vencem em até 30 dias: ' || na_30
               || coalesce(E'\n\nAlertas de hoje:\n' || (select string_agg('• ' || l, E'\n') from unnest(string_to_array(alertas_txt, E'\n')) as l), '')
               || E'\n\n' || art_txt end || E'\n\n'
+    || 'MANUTENÇÕES (' || mn_n || ')' || E'\n'
+    || case when mn_n = 0 then 'Nada a avisar hoje.' else mn_txt end
+    || case when mn_ocultas > 0 then E'\n' || mn_ocultas || case when mn_ocultas = 1 then ' vencida já lembrada nesta semana (volta 1x por semana).' else ' vencidas já lembradas nesta semana (voltam 1x por semana).' end else '' end
+    || coalesce(E'\nSituação de ' || to_char(mn_em at time zone 'America/Sao_Paulo', 'DD/MM "às" HH24:MI') || '.', '') || E'\n\n'
     || 'Demandas: ' || site || '/area/demandas.html#acompanhamento' || E'\n'
     || 'Controle de ART: ' || site || '/area/art.html' || E'\n'
-    || 'Informativo automático da área restrita, todo dia às 7h, enquanto houver demanda em andamento, ART pedindo ação ou acerto de caixa a lembrar (dias 17 a 20).';
+    || 'Manutenções: ' || site || '/area/veiculos.html' || E'\n'
+    || 'Informativo automático da área restrita, todo dia às 7h, enquanto houver demanda em andamento, ART pedindo ação, acerto de caixa a lembrar (dias 17 a 20) ou manutenção a avisar.';
 
   html := '<div style="background:#f3f4f5;padding:16px 0"><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" '
     || 'style="width:600px;max-width:100%;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1b1d21;border-collapse:collapse">'
@@ -1317,12 +1351,22 @@ begin
               || '<tr><td style="padding:6px 22px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">'
               || '<tr><th style="' || th || '">ART</th><th style="' || th || '">Cliente</th><th style="' || th || '">Fim</th><th style="' || th || '">Ação e próximo passo</th></tr>'
               || art_html || '</table></td></tr>' end
+    -- manutenções
+    || '<tr><td style="padding:18px 22px 6px"><h2 style="margin:0;font-size:18px;border-left:5px solid #f5b800;padding-left:10px">Manutenções</h2></td></tr>'
+    || case when mn_n = 0 then '<tr><td style="padding:4px 22px 6px;font-size:14px">Nada a avisar hoje.</td></tr>'
+            else '<tr><td style="padding:6px 22px 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">'
+              || '<tr><th style="' || th || '">Situação</th><th style="' || th || '">O que fazer</th></tr>' || mn_html || '</table></td></tr>' end
+    || '<tr><td style="padding:0 22px 10px;' || cinza || '">'
+    || case when mn_ocultas > 0 then mn_ocultas || case when mn_ocultas = 1 then ' vencida já lembrada nesta semana (volta 1x por semana). ' else ' vencidas já lembradas nesta semana (voltam 1x por semana). ' end else '' end
+    || 'Próximas: todo dia. Vencidas: no dia e depois 1x por semana.'
+    || coalesce(' Situação de ' || to_char(mn_em at time zone 'America/Sao_Paulo', 'DD/MM "às" HH24:MI') || '.', '') || '</td></tr>'
     -- botões e rodapé
     || '<tr><td style="padding:16px 22px 20px">'
     || '<a href="' || site || '/area/demandas.html#acompanhamento" style="display:inline-block;background:#f5b800;color:#111214;text-decoration:none;font-weight:bold;padding:10px 16px;margin:0 8px 8px 0">Abrir as demandas</a>'
     || '<a href="' || site || '/area/art.html" style="display:inline-block;background:#111214;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 16px;margin:0 8px 8px 0">Abrir o Controle de ART</a>'
+    || '<a href="' || site || '/area/veiculos.html" style="display:inline-block;background:#111214;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 16px;margin:0 8px 8px 0">Abrir as manutenções</a>'
     || '</td></tr>'
-    || '<tr><td style="padding:12px 22px 18px;border-top:1px solid #e6e6e6;font-size:11px;color:#8a8d92">Informativo automático da área restrita, todo dia às 7h, enquanto houver demanda em andamento, ART pedindo ação ou acerto de caixa a lembrar (dias 17 a 20). O banner do dia vai também em anexo.</td></tr>'
+    || '<tr><td style="padding:12px 22px 18px;border-top:1px solid #e6e6e6;font-size:11px;color:#8a8d92">Informativo automático da área restrita, todo dia às 7h, enquanto houver demanda em andamento, ART pedindo ação, acerto de caixa a lembrar (dias 17 a 20) ou manutenção a avisar. O banner do dia vai também em anexo.</td></tr>'
     || '</table></div>';
 
   if p_enviar then
@@ -2075,6 +2119,17 @@ alter table public.veiculos drop constraint if exists veiculos_tipo_check;
 alter table public.veiculos add constraint veiculos_tipo_check check (tipo in ('carro', 'moto', 'caminhonete', 'caminhao', 'trator', 'barco', 'gerador', 'maquina', 'bicicleta', 'esporte', 'piscina', 'filtro', 'ar_condicionado', 'eletrodomestico', 'casa', 'jardim', 'equipamento', 'eletronico', 'outro'));
 alter table public.veiculos drop constraint if exists veiculos_medidor_check;
 alter table public.veiculos add constraint veiculos_medidor_check check (medidor in ('tempo', 'km', 'horas', 'ambos'));
+
+-- Situação das manutenções de cada pessoa, gravada pela rotina diária (ferramentas/alertas-veiculos.mjs) e lida pelo
+-- informativo diário (bloco Manutenções). alertas: [{ gravidade, tipo, item, titulo, texto, vence }]
+create table if not exists public.veiculos_resumo (
+  perfil_id uuid primary key references public.perfis (id) on delete cascade,
+  gerado_em timestamptz not null default now(),
+  alertas   jsonb not null default '[]'::jsonb check (jsonb_typeof(alertas) = 'array')
+);
+alter table public.veiculos_resumo enable row level security;
+revoke all on public.veiculos_resumo from anon, authenticated;
+grant select, insert, update, delete on public.veiculos_resumo to service_role;
 
 drop trigger if exists veiculos_planos_manutencao_atualizado_em on public.veiculos_planos_manutencao;
 create trigger veiculos_planos_manutencao_atualizado_em before update on public.veiculos_planos_manutencao

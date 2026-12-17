@@ -405,7 +405,7 @@ export function alertasVeiculos(quadros, hoje = hojeISO()) {
     const v = q.veiculo;
     if (q.marcador.estado === "atrasado" || q.marcador.estado === "atualizar" || q.marcador.estado === "sem") {
       const base = q.atual ? q.atual.data : "nunca";
-      lista.push({ tipo: "marcador", gravidade: q.marcador.estado === "atrasado" ? "vencida" : "proxima", veiculo: v,
+      lista.push({ tipo: "marcador", gravidade: q.marcador.estado === "atrasado" ? "vencida" : "proxima", veiculo: v, vence: q.marcador.limite || null,
         titulo: q.marcador.estado === "sem" ? `${v.nome}: lance a primeira leitura de ${medidorTexto(v)}` : `${v.nome}: ${ROTULO_MARCADOR[q.marcador.estado].toLowerCase()} de ${medidorTexto(v)}`,
         texto: q.marcador.texto + ". A leitura precisa ser feita pelo menos a cada 3 meses.",
         chave: `m:${v.id}:${base}:${q.marcador.estado}${q.marcador.estado === "atrasado" ? ":" + semana : ""}` });
@@ -423,7 +423,7 @@ export function alertasVeiculos(quadros, hoje = hojeISO()) {
       const lider = [...lista2].sort((a, b) => ORDEM[b.estado] - ORDEM[a.estado] || String(quandoDe(a) || "9999").localeCompare(String(quandoDe(b) || "9999")))[0];
       const nomes = lista2.map((p) => `${p.plano.acao && p.plano.acao !== "revisar" ? `${ROTULO_ACAO[p.plano.acao] || ""} ` : ""}${p.plano.nome}`.trim());
       const base = lista2.map((p) => `${p.plano.id}/${p.ultima ? `${p.ultima.data || ""}/${p.ultima.km ?? ""}/${p.ultima.horas ?? ""}` : ""}`).sort().join(",");
-      lista.push({ tipo: "programa", gravidade, veiculo: v, programa: g, planos: lista2.map((p) => p.plano),
+      lista.push({ tipo: "programa", gravidade, veiculo: v, programa: g, planos: lista2.map((p) => p.plano), vence: quandoDe(lider),
         titulo: lista2.length === 1 && g.tipo === "simples" ? `${v.nome}: ${lista2[0].plano.nome} ${gravidade === "vencida" ? "vencida" : "está próxima"}`
           : `${v.nome}: ${g.nome}, ${lista2.length} ${lista2.length === 1 ? "atividade" : "atividades"} ${gravidade === "vencida" ? (lista2.length === 1 ? "vencida" : "vencidas") : (lista2.length === 1 ? "próxima" : "próximas")}`,
         texto: `${lider.texto}.${lista2.length > 1 || g.tipo !== "simples" ? ` Fazer: ${nomes.slice(0, 8).join(", ")}${nomes.length > 8 ? ` e mais ${nomes.length - 8}` : ""}.` : ""}`,
@@ -432,7 +432,7 @@ export function alertasVeiculos(quadros, hoje = hojeISO()) {
     for (const p of q.preventivas) {
       if (p.programa || (p.estado !== "vencida" && p.estado !== "proxima")) continue;
       const base = p.ultima ? `${p.ultima.data || ""}/${p.ultima.km ?? ""}/${p.ultima.horas ?? ""}` : "";
-      lista.push({ tipo: "preventiva", gravidade: p.estado, veiculo: v, plano: p.plano,
+      lista.push({ tipo: "preventiva", gravidade: p.estado, veiculo: v, plano: p.plano, vence: quandoDe(p),
         titulo: `${v.nome}: ${p.plano.nome} ${p.estado === "vencida" ? "vencida" : "está próxima"}`,
         texto: `${p.texto}.${p.ultima && p.ultima.data ? ` Última em ${dataBR(p.ultima.data)}${p.ultima.km != null ? ` com ${kmBR(p.ultima.km)}` : ""}${p.ultima.horas != null ? ` e ${horasBR(p.ultima.horas)}` : ""}.` : ""}`,
         chave: `p:${p.plano.id}:${base}:${p.estado}${p.estado === "vencida" ? ":" + semana : ""}` });
