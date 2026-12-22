@@ -70,7 +70,8 @@ export function leituraDosBancos(bancos) {
 
 // ---------------------------------------------------------------- aba Bancos
 // bancos: { conexoes, contas, movimentos }; salvar(conexao) e apagar(id) gravam e devolvem os bancos de novo
-export function prepararBancos({ bancos, perfilId, salvar, apagar }) {
+// foraDoBanco(): os investimentos do banco marcados como "Não acompanhar" (não entram no total investido)
+export function prepararBancos({ bancos, perfilId, salvar, apagar, foraDoBanco = () => [] }) {
   const raiz = $("#view-bancos");
   if (!raiz) return { desenhar() {}, atualizar() {} };
   let dados = bancos;
@@ -100,15 +101,17 @@ export function prepararBancos({ bancos, perfilId, salvar, apagar }) {
     }
 
     // Saldos: uma linha por conta, cartão ou investimento, agrupadas por banco
-    const soma = (tipo) => centavos(contas.filter((c) => c.tipo === tipo).reduce((t, c) => t + (Number(c.saldo) || 0), 0));
-    const totais = [["Em conta", soma("conta")], ["Investido", soma("investimento")], ["Faturas dos cartões", soma("cartao")]].filter(([, v], i) => i === 0 || v);
+    const fora = new Set(foraDoBanco() || []);
+    const naoAcompanha = (c) => c.tipo === "investimento" && fora.has(c.id);
+    const soma = (tipo) => centavos(contas.filter((c) => c.tipo === tipo && !naoAcompanha(c)).reduce((t, c) => t + (Number(c.saldo) || 0), 0));
+    const totais = [["Em conta", soma("conta")], ["Investido", soma("investimento")], ["Limite usado nos cartões", soma("cartao")]].filter(([, v], i) => i === 0 || v);
     const linhas = conexoes.flatMap((cx) => {
-      const lista = contasDe(cx.id).sort((a, b) => ["conta", "cartao", "investimento"].indexOf(a.tipo) - ["conta", "cartao", "investimento"].indexOf(b.tipo) || (a.nome || "").localeCompare(b.nome || ""));
+      const lista = contasDe(cx.id).sort((a, b) => ["conta", "cartao", "investimento"].indexOf(a.tipo) - ["conta", "cartao", "investimento"].indexOf(b.tipo) || (a.nome || "").localeCompare(b.nome || "") || naoAcompanha(a) - naoAcompanha(b));
       const cab = `<tr class="bc-grupo"><th colspan="2">${esc(nomeConexao(cx))} <span class="chip ${situacaoConexao(cx)[1]}">${esc(situacaoConexao(cx)[0])}</span>
         ${cx.banco_atualizado_em ? `<div class="sub" style="font-weight:400">banco atualizou em ${esc(quandoBR(cx.banco_atualizado_em))}</div>` : ""}</th></tr>`;
       if (!lista.length) return [cab, `<tr><td colspan="2" class="sub">${cx.sincronizado_em ? "Nenhuma conta nesta conexão." : "Os dados aparecem depois da próxima leitura (7h ou 19h)."}</td></tr>`];
-      return [cab, ...lista.map((c) => `<tr><td>${esc(c.nome || TIPO[c.tipo])}<div class="sub">${esc(TIPO[c.tipo])}${c.final ? ` · final ${esc(c.final)}` : ""}${c.tipo === "investimento" && c.vencimento ? ` · vence ${dataBR(c.vencimento)}` : ""}</div></td>
-        <td class="r num ${c.tipo === "cartao" ? "" : Number(c.saldo) < 0 ? "neg" : ""}">${brl(c.saldo)}${c.tipo === "cartao" ? `<div class="sub">fatura atual${c.vencimento ? `, vence ${dataBR(c.vencimento)}` : ""}${c.limite_disponivel != null ? `<br>limite disponível ${brl(c.limite_disponivel)}` : ""}</div>` : ""}</td></tr>`)];
+      return [cab, ...lista.map((c) => `<tr><td>${esc(c.nome || TIPO[c.tipo])}<div class="sub">${esc(TIPO[c.tipo])}${c.final ? ` · final ${esc(c.final)}` : ""}${c.tipo === "investimento" && c.vencimento ? ` · vence ${dataBR(c.vencimento)}` : ""}${naoAcompanha(c) ? " · não acompanhado (fora do total)" : ""}</div></td>
+        <td class="r num ${c.tipo === "cartao" ? "" : Number(c.saldo) < 0 ? "neg" : ""}">${brl(c.saldo)}${c.tipo === "cartao" ? `<div class="sub">limite usado (soma as parcelas a vencer)${c.detalhes && c.detalhes.fatura ? `<br>última fatura fechada ${brl(c.detalhes.fatura.valor)}, vencimento ${dataBR(c.detalhes.fatura.vencimento)}` : ""}${c.limite_disponivel != null ? `<br>limite disponível ${brl(c.limite_disponivel)}` : ""}</div>` : ""}</td></tr>`)];
     });
     $("#bc-saldos").innerHTML = `<h2>Saldos</h2>
       <div class="bc-totais">${totais.map(([r, v]) => `<div><span class="sub">${r}</span><b class="num">${brl(v)}</b></div>`).join("")}</div>

@@ -165,11 +165,37 @@ export function parecenca(inv, conta) {
   return p;
 }
 
+// Título com vencimento nos dois lados só é o mesmo se vence na mesma data (até 5 dias de diferença, por feriado ou
+// fim de semana). Mesmo tipo, mesmo ano e saldo parecido não bastam: são títulos diferentes.
+export function vencimentoCombina(inv, conta) {
+  const b = dadosDoBanco(conta).vencimento;
+  if (!inv.vencimento || !b) return true;
+  return Math.abs(Date.parse(inv.vencimento) - Date.parse(b)) <= 5 * 864e5;
+}
+
+// Cópias antigas: o banco às vezes manda o mesmo título duas vezes, e só uma continua sendo atualizada. É cópia a que
+// tem o mesmo código, vencimento e valor aplicado de outra lida mais de 7 dias depois. Devolve os ids das cópias.
+export function copiasAntigas(posicoes) {
+  const grupos = new Map();
+  for (const c of posicoes) {
+    const d = c.detalhes || {};
+    if (!d.codigo || d.aplicado == null || !c.dados_em) continue;
+    const k = [c.conexao_id, d.codigo, c.vencimento, d.aplicado].join("|");
+    grupos.set(k, [...(grupos.get(k) || []), c]);
+  }
+  const r = new Set();
+  for (const g of grupos.values()) {
+    const nova = Math.max(...g.map((c) => Date.parse(c.dados_em)));
+    for (const c of g) if (nova - Date.parse(c.dados_em) > 7 * 864e5) r.add(c.id);
+  }
+  return r;
+}
+
 // Para cada posição do banco ainda não ligada, o investimento daqui mais parecido (um para um, do par mais parecido
 // para o menos); sem um parecido o bastante, fica sem sugestão (vira um investimento novo)
 export function sugerirLigacoes(posicoes, lista) {
   const livres = lista.filter((inv) => !inv.banco);
-  const pares = posicoes.flatMap((c) => livres.map((inv) => ({ c: c.id, inv: inv.id, p: parecenca(inv, c) }))).filter((x) => x.p >= 4).sort((a, b) => b.p - a.p);
+  const pares = posicoes.flatMap((c) => livres.filter((inv) => vencimentoCombina(inv, c)).map((inv) => ({ c: c.id, inv: inv.id, p: parecenca(inv, c) }))).filter((x) => x.p >= 4).sort((a, b) => b.p - a.p);
   const r = new Map(), usados = new Set();
   for (const x of pares) if (!r.has(x.c) && !usados.has(x.inv)) { r.set(x.c, x.inv); usados.add(x.inv); }
   return r;
@@ -337,7 +363,8 @@ export function desenharInvestimentosPessoais({ raiz, lista: inicial = [], nomeD
     const form = $("#form-inv-banco");
     const pos = posicoesBanco().filter((c) => Number(c.saldo) > 0 || lista.some((inv) => inv.banco === c.id));
     const fora = new Set(foraDoBanco() || []);
-    const sugestao = sugerirLigacoes(pendentesBanco(), lista);
+    const copias = copiasAntigas(posicoesBanco());
+    const sugestao = sugerirLigacoes(pendentesBanco().filter((c) => !copias.has(c.id)), lista);
     // De quem é o dinheiro dos novos: a conta mais usada nos investimentos do mesmo banco (senão, a pessoal)
     const cs = contas();
     form.elements.conta.innerHTML = cs.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("");
@@ -348,10 +375,10 @@ export function desenharInvestimentosPessoais({ raiz, lista: inicial = [], nomeD
     $("#lista-inv-banco").innerHTML = pos.sort((a, b) => Number(b.saldo) - Number(a.saldo)).map((c) => {
       const d = dadosDoBanco(c);
       const atual = lista.find((inv) => inv.banco === c.id);
-      const escolhido = atual ? atual.id : sugestao.get(c.id) || (fora.has(c.id) ? "fora" : "novo");
+      const escolhido = atual ? atual.id : sugestao.get(c.id) || (fora.has(c.id) || copias.has(c.id) ? "fora" : "novo");
       // Os investimentos daqui ainda sem ligação, os mais parecidos primeiro
       const livres = lista.filter((inv) => !inv.banco || inv.banco === c.id).map((inv) => ({ inv, p: parecenca(inv, c) })).sort((a, b) => b.p - a.p);
-      const det = [bancoDaPosicao(c), tipoDe(d.tipo).nome, d.taxa, d.vencimento ? `vence em ${dataBR(d.vencimento)}` : ""].filter(Boolean).map(esc).join(" · ");
+      const det = [bancoDaPosicao(c), tipoDe(d.tipo).nome, d.taxa, d.vencimento ? `vence em ${dataBR(d.vencimento)}` : "", copias.has(c.id) ? `parece cópia antiga: o banco não atualiza desde ${dataBR(String(c.dados_em).slice(0, 10))}` : ""].filter(Boolean).map(esc).join(" · ");
       return `<tr data-id="${esc(c.id)}"><td>${esc(c.nome || "Investimento")}<div class="sub">${det}</div></td><td class="r num">${brl(c.saldo)}</td>
         <td><select data-ligar aria-label="Ligar ${esc(c.nome || "investimento")} a"><option value="novo"${escolhido === "novo" ? " selected" : ""}>Cadastrar como novo</option><option value="fora"${escolhido === "fora" ? " selected" : ""}>Não acompanhar</option>
           <optgroup label="É o mesmo que">${livres.map(({ inv, p }) => `<option value="${esc(inv.id)}"${escolhido === inv.id ? " selected" : ""}>${esc(inv.nome)}${p >= 4 ? "" : ` (${n2(saldoEm(inv, mesAtual))})`}</option>`).join("")}</optgroup></select></td></tr>`;

@@ -41,8 +41,17 @@ export function linhaConta(a, conexao) {
     limite_disponivel: cartao ? centavos(c.availableCreditLimit) : null,
     vencimento: cartao ? diaIso(c.balanceDueDate) : null,
     dados_em: a.updatedAt || null,
+    detalhes: null,
     atualizado_em: new Date().toISOString(),
   };
+}
+
+// Última fatura fechada do cartão (a de vencimento mais recente) → detalhes da linha do cartão. O saldo do cartão é o
+// limite usado, que soma as parcelas a vencer: não é o valor da fatura.
+export function detalhesCartao(faturas) {
+  const ultima = (faturas || []).filter((f) => f && f.dueDate && Number.isFinite(Number(f.totalAmount)))
+    .sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)))[0];
+  return ultima ? { fatura: { valor: centavos(ultima.totalAmount), vencimento: diaIso(ultima.dueDate) } } : null;
 }
 
 // Investimento do Pluggy → linha de bancos_contas (tipo investimento). saldo: o líquido (balance, já sem o imposto e
@@ -224,6 +233,14 @@ async function sincronizar(conexao) {
   const item = await pluggy(`/items/${conexao.item_id}`);
   const contasPluggy = await todasAsPaginas(`/accounts?itemId=${conexao.item_id}`);
   const contas = contasPluggy.map((a) => linhaConta(a, conexao));
+  // Faturas dos cartões (nem todo banco manda: sem elas, segue só com o limite usado)
+  for (const cartao of contas.filter((c) => c.tipo === "cartao")) {
+    try {
+      cartao.detalhes = detalhesCartao(await todasAsPaginas(`/bills?accountId=${encodeURIComponent(cartao.id)}`));
+    } catch (e) {
+      if (!e.status || e.status >= 500) throw e;
+    }
+  }
   // Investimentos: nem todo banco manda; sem permissão ou sem o produto, segue sem eles. Os resgatados de todo só
   // entram se já estavam no site (para o saldo ir a zero); os antigos, que nunca apareceram aqui, ficam de fora.
   let investimentos = [];
@@ -285,6 +302,9 @@ function teste() {
   checar("conta: só o final do número", conta.final === "3456");
   checar("conta: saldo arredondado", conta.saldo === 1234.57 && conta.tipo === "conta");
   checar("cartão: limite e vencimento", cartao.tipo === "cartao" && cartao.limite_disponivel === 4200 && cartao.vencimento === "2026-11-10");
+  const fat = detalhesCartao([{ dueDate: "2026-11-09T00:00:00.000Z", totalAmount: 700 }, { dueDate: "2026-12-08T00:00:00.000Z", totalAmount: 650.5 }]);
+  checar("cartão: última fatura fechada", fat.fatura.valor === 650.5 && fat.fatura.vencimento === "2026-12-08" && detalhesCartao([]) === null);
+  checar("conta e cartão com as mesmas colunas no lote", Object.keys(conta).join() === Object.keys(cartao).join());
   checar("investimento", inv.tipo === "investimento" && inv.saldo === 10000);
   const cdb = linhaInvestimento({ id: "i2", name: "CDB BANCO X", type: "FIXED_INCOME", subtype: "CDB", balance: 1050.4, amount: 1062.1, taxes: 11.7, rate: 110, rateType: "CDI", dueDate: "2028-03-06T00:00:00.000Z", issuer: "Banco X" }, conexao);
   checar("investimento: líquido no saldo, bruto e taxa nos detalhes", cdb.saldo === 1050.4 && cdb.detalhes.bruto === 1062.1 && cdb.detalhes.percentual === 110 && cdb.detalhes.indexador === "CDI" && cdb.vencimento === "2028-03-06");

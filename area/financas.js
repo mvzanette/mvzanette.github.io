@@ -2656,6 +2656,7 @@ async function iniciar() {
     bancosUI = prepararBancos({
       bancos,
       perfilId: dono.id,
+      foraDoBanco: () => ((prefs && prefs.caixa) || {}).investimentosForaDoBanco || [],
       salvar: async (c) => {
         await armazem.financas.salvarConexaoBanco(c);
         return (bancos = await armazem.financas.bancos(dono.id));
@@ -2769,7 +2770,10 @@ async function iniciar() {
     lancarEntrada: lancarResgateNoCaixa,
     bancos: () => bancos,
     foraDoBanco: () => ((prefs && prefs.caixa) || {}).investimentosForaDoBanco || [],
-    aoDeixarFora: (ids) => salvarPrefs({ caixa: { investimentosForaDoBanco: ids } }),
+    aoDeixarFora: async (ids) => {
+      await salvarPrefs({ caixa: { investimentosForaDoBanco: ids } });
+      if (bancosUI) bancosUI.desenhar();
+    },
   });
   recomecarCategorias();
   recomecarContas();
