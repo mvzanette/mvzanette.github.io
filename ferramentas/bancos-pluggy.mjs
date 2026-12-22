@@ -188,7 +188,9 @@ async function rest(caminho, opcoes = {}) {
     },
   });
   if (!resposta.ok) throw new Error(`Supabase ${resposta.status}: ${(await resposta.text()).slice(0, 300)}`);
-  return resposta.status === 204 || resposta.status === 201 ? null : resposta.json();
+  // Gravação com return=minimal volta sem corpo (201 quando insere, 200 quando só atualiza)
+  const corpo = await resposta.text();
+  return corpo ? JSON.parse(corpo) : null;
 }
 
 // Grava (ou atualiza) em lotes. As colunas que não vêm no lote ficam como estão (o "revisado" dos movimentos).
@@ -233,7 +235,9 @@ async function sincronizar(conexao) {
   } catch (e) {
     if (!e.status || e.status >= 500) throw e;
   }
-  await gravar("bancos_contas", [...contas, ...investimentos]);
+  // Em lotes separados: o Supabase recusa um lote em que as linhas têm colunas diferentes (só investimento tem detalhes)
+  await gravar("bancos_contas", contas);
+  await gravar("bancos_contas", investimentos);
   // Saldo de cada investimento no mês (o histórico mês a mês que a aba Investimentos usa)
   if (investimentos.length) await gravarPosicoes(investimentos.map((i) => linhaPosicao(i)));
 
